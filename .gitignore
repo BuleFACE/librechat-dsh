@@ -200,3 +200,6 @@ scripts/activity-labels/results/
 
 # Mutation testing sandboxes
 .stryker-tmp/
+
+# 本地残留（不随仓提交）
+node_modules_old_residual/
