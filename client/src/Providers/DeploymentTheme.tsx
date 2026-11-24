@@ -11,9 +11,15 @@ import {
 import { useRecoilValue } from 'recoil';
 import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { QueryKeys, MutationKeys, isBundledThemeName } from 'librechat-data-provider';
-import { ThemeProvider, fromLegacyTheme, validateThemeDefinition } from '@librechat/client';
+import { ThemeProvider, useTheme, fromLegacyTheme, validateThemeDefinition } from '@librechat/client';
 import type { TInterfaceConfig, TRefreshTokenResponse } from 'librechat-data-provider';
 import type { IThemeRGB, ThemeDefinition } from '@librechat/client';
+import type { ComponentProps } from 'react';
+import {
+  useDshPreferences,
+  useDshPreferencesMutation,
+  type DshThemeMode,
+} from '~/data-provider';
 import type { ComponentProps } from 'react';
 import {
   themeOwner,
@@ -224,6 +230,32 @@ export function useDeploymentThemeOverride(ready: boolean, theme: DeploymentThem
 }
 
 /**
+ * 把用户在设置区切换的主题模式回写服务端（非阻塞，失败不打断本地切换）。首帧不回写，
+ * 避免把服务端下发的初始值原样写回；仅在已登录且非公开路由时启用。ThemeProvider 仍把
+ * 模式写入 localStorage 作为离线缓存，服务端是跨浏览器 / 换设备的持久化来源。
+ */
+function PreferencesThemeSync({ enabled }: { enabled: boolean }) {
+  const { theme } = useTheme();
+  const mutation = useDshPreferencesMutation();
+  const seededRef = useRef(false);
+
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    if (!seededRef.current) {
+      seededRef.current = true;
+      return;
+    }
+    if (theme) {
+      mutation.mutate(theme as DshThemeMode);
+    }
+  }, [theme, enabled, mutation]);
+
+  return null;
+}
+
+/**
  * Supplies the deployment theme from the startup config to `ThemeProvider`.
  * Precedence: high-contrast modes (inside the provider), then `interface.theme`,
  * then the `REACT_APP_THEME_*` build colors, then the user's stored theme. The
@@ -236,6 +268,10 @@ export default function DeploymentTheme({ children }: { children: React.ReactNod
   useRebindOnStartupConfigRebuild();
   const { data: startupConfig, isPreviousData } = useGetStartupConfig({ keepPreviousData: true });
   const owner = themeOwner(useRecoilValue(store.user));
+  /** 公开路由（登录 / 注册 / 分享等）不带 JWT，不拉取也不回写服务端外观偏好。 */
+  const preferencesEnabled = Boolean(owner) && !isPublicRoute(window.location.pathname, appBasePath());
+  const preferencesQuery = useDshPreferences(preferencesEnabled);
+  const savedThemeMode = preferencesQuery.data?.themeMode ?? null;
   /**
    * The signed-out answer by identity, kept apart from the query cache: login removes the
    * queries, yet the observer keeps showing that answer as previous data until the signed-in
@@ -310,6 +346,8 @@ export default function DeploymentTheme({ children }: { children: React.ReactNod
 
   const props: Omit<ComponentProps<typeof ThemeProvider>, 'children'> = {
     ...(envTheme && { initialTheme: 'system', themeRGB: envTheme }),
+    /* 服务端保存的用户主题模式优先于 env 缺省；未设置时由 ThemeProvider 回落本地缓存 / system。 */
+    ...(savedThemeMode && { initialTheme: savedThemeMode }),
     ...(themeDefinition && { themeDefinition }),
     ...(storedTheme && 'definition' in storedTheme && { themeDefinition: storedTheme.definition }),
     ...(storedTheme &&
@@ -322,7 +360,10 @@ export default function DeploymentTheme({ children }: { children: React.ReactNod
 
   return (
     <DeploymentThemeOverrideContext.Provider value={setOverride}>
-      <ThemeProvider {...props}>{children}</ThemeProvider>
+      <ThemeProvider {...props}>
+        <PreferencesThemeSync enabled={preferencesEnabled} />
+        {children}
+      </ThemeProvider>
     </DeploymentThemeOverrideContext.Provider>
   );
 }

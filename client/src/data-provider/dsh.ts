@@ -287,3 +287,39 @@ export function workspaceArtifactUrl(conversationId: string, checksum?: string):
     ? `/api/dsh/workspace/artifacts/${checksum}?${q}`
     : `/api/dsh/workspace/zip?${q}`;
 }
+
+/* ---------- 用户外观偏好（主题模式，服务端持久化，不只存 localStorage） ---------- */
+
+export type DshThemeMode =
+  | 'light'
+  | 'dark'
+  | 'system'
+  | 'high-contrast-light'
+  | 'high-contrast-dark';
+
+export interface DshPreferences {
+  themeMode: DshThemeMode | null;
+  updatedAt: string | null;
+}
+
+/** 读取当前用户服务端保存的主题模式；null 表示未设置，前端回落系统/缺省。 */
+export function useDshPreferences(enabled = true) {
+  return useQuery<DshPreferences>({
+    queryKey: ['dsh', 'preferences'],
+    enabled,
+    queryFn: () => request<DshPreferences>('/preferences'),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** 写入主题模式；非阻塞，失败不打断本地主题切换。 */
+export function useDshPreferencesMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (themeMode: DshThemeMode) =>
+      request<DshPreferences>('/preferences', { method: 'PUT', body: { themeMode } }),
+    onSuccess: (data) => {
+      void queryClient.setQueryData(['dsh', 'preferences'], data);
+    },
+  });
+}

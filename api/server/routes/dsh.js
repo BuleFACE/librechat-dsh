@@ -45,6 +45,20 @@ function modeCollection() {
   return mongoose.connection.db.collection('dsh_runtime_mode');
 }
 
+/** 外观主题合法取值；与 packages/client ThemeProvider 的 themeModes 对齐。 */
+const THEME_MODES = [
+  'light',
+  'dark',
+  'system',
+  'high-contrast-light',
+  'high-contrast-dark',
+];
+
+/** 用户级外观偏好持久化集合：按 userId 存一条小文档（原生 Mongo 集合，不新增 schema/model）。 */
+function preferencesCollection() {
+  return mongoose.connection.db.collection('dsh_user_preferences');
+}
+
 function platformConfig() {
   const baseUrl = (process.env.DSH_PLATFORM_BASEURL || '').trim().replace(/\/+$/, '');
   const facadeKey = (process.env.DSH_FACADE_APIKEY || '').trim();
@@ -406,6 +420,46 @@ router.put('/runtime/mode', async (req, res) => {
   } catch (error) {
     console.error('[dsh runtime] 写入运行形态失败：', String(error && error.message || error));
     return res.status(500).json({ error: { code: 'DB_ERROR', message: '写入运行形态失败' } });
+  }
+});
+
+/* 8.1 读取当前用户外观偏好（主题模式；服务端 Mongo 持久化，缺省 null 由前端回落 system） */
+router.get('/preferences', async (req, res) => {
+  const userId = principalOf(req);
+  try {
+    const doc = await preferencesCollection().findOne({ _id: userId });
+    const themeMode = doc && THEME_MODES.includes(doc.themeMode) ? doc.themeMode : null;
+    return res.json({ themeMode, updatedAt: doc?.updatedAt ?? null });
+  } catch (error) {
+    console.error('[dsh preferences] 读取外观偏好失败：', String(error && error.message || error));
+    return res.status(500).json({ error: { code: 'DB_ERROR', message: '读取外观偏好失败' } });
+  }
+});
+
+/* 8.2 写入当前用户外观偏好（仅主题模式；作用域当前 JWT 用户，前端不传主体） */
+router.put('/preferences', async (req, res) => {
+  const userId = principalOf(req);
+  const themeMode = req.body?.themeMode;
+  if (!THEME_MODES.includes(themeMode)) {
+    return res.status(400).json({
+      error: {
+        code: 'INVALID_THEME_MODE',
+        message: `主题模式必须为 ${THEME_MODES.join(' / ')}`,
+      },
+    });
+  }
+
+  try {
+    const now = new Date().toISOString();
+    await preferencesCollection().updateOne(
+      { _id: userId },
+      { $set: { themeMode, updatedAt: now } },
+      { upsert: true },
+    );
+    return res.json({ themeMode, updatedAt: now });
+  } catch (error) {
+    console.error('[dsh preferences] 写入外观偏好失败：', String(error && error.message || error));
+    return res.status(500).json({ error: { code: 'DB_ERROR', message: '写入外观偏好失败' } });
   }
 });
 
