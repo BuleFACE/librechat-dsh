@@ -9,7 +9,7 @@ import { getTokenHeader } from 'librechat-data-provider';
 
 const API_BASE = '/api/dsh';
 
-async function request<T>(path: string, options?: { method?: 'GET' | 'POST'; body?: unknown }): Promise<T> {
+async function request<T>(path: string, options?: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown }): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json' };
   const auth = getTokenHeader();
   if (auth) {
@@ -178,6 +178,81 @@ export function useDshSessionPluginsMutation() {
       void queryClient.invalidateQueries({
         queryKey: ['dsh', 'session-plugins', variables.sessionId],
       });
+    },
+  });
+}
+
+/* ---------- 运行形态三态（local / cloud / chat） ---------- */
+
+export type RuntimeMode = 'local' | 'cloud' | 'chat';
+
+/** 形态 → custom endpoint 名（与 librechat.yaml 三个 endpoint 的 name 严格一致）。 */
+export const RUNTIME_ENDPOINTS: Record<RuntimeMode, string> = {
+  local: 'DSH 本地',
+  cloud: 'DSH 云主机',
+  chat: '直连模型',
+};
+
+/** custom endpoint 名 → 形态（反向映射；未命中返回 undefined）。 */
+export const ENDPOINT_RUNTIME_MODE: Record<string, RuntimeMode> = Object.fromEntries(
+  Object.entries(RUNTIME_ENDPOINTS).map(([mode, endpoint]) => [endpoint, mode]),
+) as Record<string, RuntimeMode>;
+
+/** 各形态新会话的默认模型 id（与 librechat.yaml 各 endpoint models.default 首项对齐）。 */
+export const RUNTIME_DEFAULT_MODELS: Record<RuntimeMode, string> = {
+  local: 'dsh-default',
+  cloud: 'dsh-default',
+  chat: 'doubao-seed-evolving',
+};
+
+export const RUNTIME_MODE_LABELS: Record<RuntimeMode, string> = {
+  local: '本地',
+  cloud: '云主机',
+  chat: '对话',
+};
+
+export interface RuntimeProbe {
+  up: boolean;
+  configured: boolean;
+  latencyMs: number | null;
+  reason: string;
+}
+
+export interface RuntimeStatus {
+  local: RuntimeProbe;
+  cloud: RuntimeProbe;
+  direct: RuntimeProbe;
+}
+
+export interface RuntimeModeResponse {
+  mode: RuntimeMode;
+  updatedAt: string | null;
+}
+
+export function useDshRuntimeMode() {
+  return useQuery<RuntimeModeResponse>({
+    queryKey: ['dsh', 'runtime', 'mode'],
+    queryFn: () => request<RuntimeModeResponse>('/runtime/mode'),
+  });
+}
+
+export function useDshRuntimeModeStatus() {
+  return useQuery<RuntimeStatus>({
+    queryKey: ['dsh', 'runtime', 'status'],
+    queryFn: () => request<RuntimeStatus>('/runtime/status'),
+    // 探活结果不需要长缓存；默认 staleTime 短一些，控件状态点随会话刷新。
+    staleTime: 15_000,
+  });
+}
+
+export function useDshRuntimeModeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (mode: RuntimeMode) =>
+      request<RuntimeModeResponse>('/runtime/mode', { method: 'PUT', body: { mode } }),
+    onSuccess: (data) => {
+      void queryClient.setQueryData(['dsh', 'runtime', 'mode'], data);
+      void queryClient.invalidateQueries({ queryKey: ['dsh', 'runtime', 'status'] });
     },
   });
 }

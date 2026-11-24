@@ -12,8 +12,16 @@
  *   DSH_PLATFORM_ADMIN_TOKEN     管理端 X-Admin-Token（POST /admin/plugins/:id/state，仅 ADMIN）
  *   DSH_PLATFORM_INTERNAL_TOKEN  内部端点 X-Internal-Token（会话/绑定类）；未配置时回退
  *                                 DSH_PLATFORM_ADMIN_TOKEN；仍为空则 fail-closed
+ *
+ * 运行形态三态（local / cloud / chat）环境变量：
+ *   DSH_LOCAL_BASEURL / DSH_LOCAL_APIKEY     本地 platform-core facade（OpenAI 兼容，含 /v1）
+ *   DSH_CLOUD_BASEURL / DSH_CLOUD_APIKEY     云主机 platform-core facade
+ *   DIRECT_BASEURL / DIRECT_APIKEY           直连大模型（对话态，绕过 DSH）；
+ *                                             DIRECT_APIKEY 未配置时回退 DOUBAO_API_KEY
+ *   DSH_PLATFORM_AUDIT_TOKEN                 切换审计上报 X-Audit-Token；未配置回退内部令牌
  */
 const express = require('express');
+const mongoose = require('mongoose');
 const { SystemCapabilities } = require('@librechat/data-schemas');
 const { requireCapability } = require('~/server/middleware/roles/capabilities');
 const { requireJwtAuth } = require('~/server/middleware');
@@ -22,19 +30,61 @@ const router = express.Router();
 
 const REQUEST_TIMEOUT_MS = Number(process.env.DSH_PLATFORM_TIMEOUT_MS ?? 10000);
 
+/** 运行形态合法取值；与客户端 data-provider/dsh.ts 的 RUNTIME_MODES 对齐。 */
+const RUNTIME_MODES = ['local', 'cloud', 'chat'];
+
+/** 运行形态持久化集合：按 userId 存一条小文档（原生 Mongo 集合，不新增 schema/model，
+ *  避免改动只读 dist 下的 packages 模型定义；选型理由见 _probe 文档）。 */
+function modeCollection() {
+  return mongoose.connection.db.collection('dsh_runtime_mode');
+}
+
 function platformConfig() {
   const baseUrl = (process.env.DSH_PLATFORM_BASEURL || '').trim().replace(/\/+$/, '');
   const facadeKey = (process.env.DSH_FACADE_APIKEY || '').trim();
   const adminToken = (process.env.DSH_PLATFORM_ADMIN_TOKEN || '').trim();
   const internalToken =
     (process.env.DSH_PLATFORM_INTERNAL_TOKEN || '').trim() || adminToken;
-  return { baseUrl, facadeKey, adminToken, internalToken };
+  const auditToken =
+    (process.env.DSH_PLATFORM_AUDIT_TOKEN || '').trim() || internalToken;
+  return { baseUrl, facadeKey, adminToken, internalToken, auditToken };
+}
+
+/** 三态各自的上游配置；地址/密钥只在服务端读取，绝不下发浏览器。 */
+function runtimeTargets() {
+  const directApiKey =
+    (process.env.DIRECT_APIKEY || '').trim() || (process.env.DOUBAO_API_KEY || '').trim();
+  return {
+    local: {
+      baseUrl: (process.env.DSH_LOCAL_BASEURL || '').trim(),
+      apiKey: (process.env.DSH_LOCAL_APIKEY || '').trim(),
+    },
+    cloud: {
+      baseUrl: (process.env.DSH_CLOUD_BASEURL || '').trim(),
+      apiKey: (process.env.DSH_CLOUD_APIKEY || '').trim(),
+    },
+    direct: {
+      baseUrl: (process.env.DIRECT_BASEURL || '').trim(),
+      apiKey: directApiKey,
+    },
+  };
 }
 
 /** 门户用户主体标识：只取 JWT 落库身份，忽略前端传入。 */
 function principalOf(req) {
   const user = req.user || {};
   return String(user.id ?? user._id ?? '');
+}
+
+/** 审计 actor：优先邮箱，回退门户用户 id（均来自 JWT，不接受前端传入）。 */
+function auditActorOf(req) {
+  const user = req.user || {};
+  return String(user.email ?? user.username ?? user.id ?? user._id ?? '');
+}
+
+/** 判断地址是否仍是未解析的 ${VAR} 字面量（env 未注入时 extractEnvVariable 的兜底值）。 */
+function isUnresolved(value) {
+  return !value || value.includes('${');
 }
 
 async function forward(upstreamUrl, { method = 'GET', headers = {}, body, res, missingConfig }) {
@@ -68,6 +118,120 @@ async function forward(upstreamUrl, { method = 'GET', headers = {}, body, res, m
     payload = { raw };
   }
   return res.status(upstream.status).json(payload);
+}
+
+/* ---------- 运行形态：探活 / 持久化 / 审计 ---------- */
+
+/** 把 OpenAI 兼容 baseURL（可能含 /v1）还原为根地址，用于探测 /healthz。 */
+function rootOf(baseUrl) {
+  return baseUrl.replace(/\/v1\/?$/, '').replace(/\/+$/, '');
+}
+
+async function probeWithTimeout(url, headers, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const started = Date.now();
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { accept: 'application/json', ...headers },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    return { status: res.status, latencyMs: Date.now() - started };
+  } catch (error) {
+    clearTimeout(timer);
+    const aborted = error && error.name === 'AbortError';
+    throw new Error(aborted ? 'timeout' : String(error && error.message || 'network'));
+  }
+}
+
+/**
+ * 探活 DSH facade：GET <root>/healthz。
+ * 返回 up/down + 耗时 + 原因（未配置 / 状态码 / 超时 / 不可达）。
+ */
+async function probeFacade(target) {
+  if (isUnresolved(target.baseUrl)) {
+    return { up: false, configured: false, latencyMs: null, reason: '未配置地址' };
+  }
+  const root = rootOf(target.baseUrl);
+  const headers = target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {};
+  try {
+    const { status, latencyMs } = await probeWithTimeout(`${root}/healthz`, headers, REQUEST_TIMEOUT_MS);
+    if (status >= 200 && status < 300) {
+      return { up: true, configured: true, latencyMs, reason: '' };
+    }
+    return { up: false, configured: true, latencyMs, reason: `HTTP ${status}` };
+  } catch (error) {
+    const reason = error.message === 'timeout' ? '上游超时' : '上游不可达';
+    return { up: false, configured: true, latencyMs: null, reason };
+  }
+}
+
+/**
+ * 探活直连上游：GET <baseURL>/models（OpenAI 兼容模型清单）。
+ * 401/403 归类为「上游 key 无效」；其余非 2xx 给状态码；连接失败归类不可达。
+ */
+async function probeDirect(target) {
+  if (isUnresolved(target.baseUrl)) {
+    return { up: false, configured: false, latencyMs: null, reason: '未配置地址' };
+  }
+  if (!target.apiKey) {
+    return { up: false, configured: true, latencyMs: null, reason: '上游 key 未配置' };
+  }
+  try {
+    const { status, latencyMs } = await probeWithTimeout(
+      `${target.baseUrl.replace(/\/+$/, '')}/models`,
+      { authorization: `Bearer ${target.apiKey}` },
+      REQUEST_TIMEOUT_MS,
+    );
+    if (status >= 200 && status < 300) {
+      return { up: true, configured: true, latencyMs, reason: '' };
+    }
+    if (status === 401 || status === 403) {
+      return { up: false, configured: true, latencyMs, reason: '上游 key 无效' };
+    }
+    return { up: false, configured: true, latencyMs, reason: `HTTP ${status}` };
+  } catch (error) {
+    const reason = error.message === 'timeout' ? '上游超时' : '上游不可达';
+    return { up: false, configured: true, latencyMs: null, reason };
+  }
+}
+
+/**
+ * 切换审计归并上报：POST <platform>/internal/audit/events（X-Audit-Token）。
+ * 审计写失败不阻断切换，仅落服务端日志。事件 action=runtime.mode.switch，
+ * scope=user，payload 带 from/to。
+ */
+async function reportModeSwitchAudit(req, fromMode, toMode) {
+  const { baseUrl, auditToken } = platformConfig();
+  if (!baseUrl) {
+    console.error('[dsh audit] 平台地址未配置，跳过 runtime.mode.switch 审计上报');
+    return;
+  }
+  const event = {
+    actor: auditActorOf(req),
+    scope: 'user',
+    action: 'runtime.mode.switch',
+    resourceType: 'runtime-mode',
+    status: 'success',
+    payload: { from: fromMode, to: toMode },
+  };
+  try {
+    await fetch(`${baseUrl}/internal/audit/events`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        ...(auditToken ? { 'x-audit-token': auditToken } : {}),
+      },
+      body: JSON.stringify({ events: [event] }),
+    });
+  } catch (error) {
+    console.error(
+      `[dsh audit] runtime.mode.switch 上报失败（不阻断切换）：${String(error && error.message || error)}`,
+    );
+  }
 }
 
 router.use(requireJwtAuth);
@@ -191,6 +355,63 @@ router.post('/sessions/:sid/plugins', (req, res) => {
         ? '内部令牌未配置（DSH_PLATFORM_INTERNAL_TOKEN / DSH_PLATFORM_ADMIN_TOKEN）'
         : undefined,
   });
+});
+
+/* 7. 读取当前用户运行形态（服务端 Mongo 持久化；缺省 local） */
+router.get('/runtime/mode', async (req, res) => {
+  const userId = principalOf(req);
+  try {
+    const doc = await modeCollection().findOne({ _id: userId });
+    const mode = doc && RUNTIME_MODES.includes(doc.mode) ? doc.mode : 'local';
+    return res.json({ mode, updatedAt: doc?.updatedAt ?? null });
+  } catch (error) {
+    console.error('[dsh runtime] 读取运行形态失败：', String(error && error.message || error));
+    return res.status(500).json({ error: { code: 'DB_ERROR', message: '读取运行形态失败' } });
+  }
+});
+
+/* 8. 写入当前用户运行形态（仅作用于新会话；历史会话 endpoint 落库不改写） */
+router.put('/runtime/mode', async (req, res) => {
+  const userId = principalOf(req);
+  const nextMode = req.body?.mode;
+  if (!RUNTIME_MODES.includes(nextMode)) {
+    return res.status(400).json({
+      error: { code: 'INVALID_MODE', message: `运行形态必须为 ${RUNTIME_MODES.join(' / ')}` },
+    });
+  }
+
+  let prevMode = 'local';
+  try {
+    const collection = modeCollection();
+    const prev = await collection.findOne({ _id: userId });
+    prevMode = prev && RUNTIME_MODES.includes(prev.mode) ? prev.mode : 'local';
+    const now = new Date().toISOString();
+    await collection.updateOne(
+      { _id: userId },
+      { $set: { mode: nextMode, updatedAt: now } },
+      { upsert: true },
+    );
+
+    if (prevMode !== nextMode) {
+      // 审计归并上报：失败不阻断切换，report 内部已落日志。
+      await reportModeSwitchAudit(req, prevMode, nextMode);
+    }
+    return res.json({ mode: nextMode, previous: prevMode, changed: prevMode !== nextMode, updatedAt: now });
+  } catch (error) {
+    console.error('[dsh runtime] 写入运行形态失败：', String(error && error.message || error));
+    return res.status(500).json({ error: { code: 'DB_ERROR', message: '写入运行形态失败' } });
+  }
+});
+
+/* 9. 三态可达性探活：local/cloud 探 facade /healthz；direct 探上游 /models */
+router.get('/runtime/status', async (req, res) => {
+  const targets = runtimeTargets();
+  const [local, cloud, direct] = await Promise.all([
+    probeFacade(targets.local),
+    probeFacade(targets.cloud),
+    probeDirect(targets.direct),
+  ]);
+  return res.json({ local, cloud, direct });
 });
 
 module.exports = router;

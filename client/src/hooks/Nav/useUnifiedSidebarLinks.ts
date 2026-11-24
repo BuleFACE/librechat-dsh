@@ -8,6 +8,7 @@ import type { TEndpointsConfig } from 'librechat-data-provider';
 import type { NavLink } from '~/common';
 import type { TranslationKeys } from '~/hooks';
 import { useGetEndpointsQuery, useGetStartupConfig, useInsightsAccessQuery } from '~/data-provider';
+import { ENDPOINT_RUNTIME_MODE } from '~/data-provider';
 import ConversationsSection from '~/components/UnifiedSidebar/ConversationsSection';
 import useSideNavLinks from '~/hooks/Nav/useSideNavLinks';
 import { getRoutePanelLinks } from './routePanels';
@@ -50,6 +51,11 @@ export default function useUnifiedSidebarLinks() {
     [endpoint, endpointsConfig],
   );
 
+  /** 当前会话是否处于对话态（直连模型，绕过 DSH）；该态下 DSH 相关入口置灰/隐藏并注明原因。 */
+  const currentMode = endpoint ? ENDPOINT_RUNTIME_MODE[endpoint] : undefined;
+  const isChatDirect = currentMode === 'chat';
+  const directModeReason = '对话模式直连模型，不启用 DSH 能力';
+
   const userProvidesKey = useMemo(
     () => !!(endpointsConfig?.[endpoint ?? '']?.userProvide ?? false),
     [endpointsConfig, endpoint],
@@ -85,12 +91,18 @@ export default function useUnifiedSidebarLinks() {
     };
 
     // 插件全局入口：所有登录用户可见，指向独立全局页 /dsh/plugins（普通用户可进）。
+    // 对话态（直连模型）下置灰并注明原因；该会话不启用 DSH 插件能力。
     const pluginsLink: NavLink = {
       title: '插件' as unknown as TranslationKeys,
       label: '插件',
       icon: Puzzle,
       id: 'dsh-plugins',
+      disabled: isChatDirect,
+      disabledReason: directModeReason,
       onClick: () => {
+        if (isChatDirect) {
+          return;
+        }
         if (!location.pathname.startsWith('/dsh/plugins')) {
           navigate('/dsh/plugins');
         }
@@ -98,19 +110,22 @@ export default function useUnifiedSidebarLinks() {
     };
 
     // 会话内插件面板：仅在对话路由内出现；全局页 / 管理页不占用侧栏面板位。
+    // 对话态（直连模型）下不渲染该面板。
     const isChatRoute = location.pathname.startsWith('/c/') || location.pathname === '/c';
-    const sessionPluginsLink: NavLink | null = isChatRoute
-      ? {
-          title: '会话插件' as unknown as TranslationKeys,
-          label: '会话插件',
-          icon: Plug,
-          id: 'dsh-session-plugins',
-          Component: DshSessionPluginsPanel,
-        }
-      : null;
+    const sessionPluginsLink: NavLink | null =
+      isChatRoute && !isChatDirect
+        ? {
+            title: '会话插件' as unknown as TranslationKeys,
+            label: '会话插件',
+            icon: Plug,
+            id: 'dsh-session-plugins',
+            Component: DshSessionPluginsPanel,
+          }
+        : null;
     const sessionLinks = sessionPluginsLink ? [sessionPluginsLink] : [];
 
     // 前端仅按角色隐藏入口；访问 /dsh-admin 的强制鉴权在门户服务端路由守卫完成（JWT + ACCESS_ADMIN）。
+    // 对话态下管理入口置灰并注明原因。
     const dshAdminLink: NavLink | null =
       user?.role === 'ADMIN'
         ? {
@@ -118,7 +133,12 @@ export default function useUnifiedSidebarLinks() {
             label: 'DSH 管理',
             icon: ShieldCheck,
             id: 'dsh-admin',
+            disabled: isChatDirect,
+            disabledReason: directModeReason,
             onClick: () => {
+              if (isChatDirect) {
+                return;
+              }
               if (!location.pathname.startsWith('/dsh-admin')) {
                 navigate('/dsh-admin');
               }
@@ -160,6 +180,7 @@ export default function useUnifiedSidebarLinks() {
     location.pathname,
     navigate,
     sideNavLinks,
+    isChatDirect,
   ]);
 
   return links;

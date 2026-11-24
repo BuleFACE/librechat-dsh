@@ -8,6 +8,7 @@ import {
   useDshConversationSession,
   useDshSessionPlugins,
   useDshSessionPluginsMutation,
+  ENDPOINT_RUNTIME_MODE,
   type DshBoundPlugin,
   type DshPlugin,
 } from '~/data-provider';
@@ -29,10 +30,12 @@ export default function SessionPluginsPanel() {
   const convo = useRecoilValue(store.conversationByIndex(0));
   const conversationId = convo?.conversationId;
   const hasRealConvo = Boolean(conversationId) && conversationId !== Constants.NEW_CONVO;
+  const isChatDirect =
+    convo?.endpoint != null && ENDPOINT_RUNTIME_MODE[convo.endpoint] === 'chat';
 
   const pluginsQuery = useDshPlugins();
   const mineQuery = useDshMySessions();
-  const conversationSessionQuery = useDshConversationSession(conversationId, hasRealConvo);
+  const conversationSessionQuery = useDshConversationSession(conversationId ?? undefined, hasRealConvo);
   const sessionPluginsMutation = useDshSessionPluginsMutation();
 
   const [fallbackSid, setFallbackSid] = useState<string | null>(null);
@@ -125,6 +128,17 @@ export default function SessionPluginsPanel() {
     value: session.sessionId,
     label: session.title || session.sessionId,
   }));
+
+  if (isChatDirect) {
+    return (
+      <div className="flex h-full min-h-0 flex-col p-3">
+        <h2 className="text-text-primary text-sm font-semibold">会话插件</h2>
+        <p className="text-text-secondary mt-2 text-xs">
+          对话模式直连模型，不启用 DSH 能力（不含会话插件绑定）
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">

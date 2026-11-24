@@ -81,6 +81,8 @@ export type NavLink = {
   onClick?: (e?: React.MouseEvent) => void;
   variant?: 'default' | 'ghost';
   disabled?: boolean;
+  /** 置灰时的说明文案（如对话模式下禁用 DSH 入口的原因），仅作 tooltip/无障碍说明。 */
+  disabledReason?: string;
   id: string;
 };
 

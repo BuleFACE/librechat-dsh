@@ -55,6 +55,7 @@ import {
   setDocumentTitle,
 } from '~/utils';
 import { useDeleteFilesMutation, useGetEndpointsQuery, useGetStartupConfig } from '~/data-provider';
+import { RUNTIME_ENDPOINTS, useDshRuntimeMode } from '~/data-provider';
 import { supersedeNavigation } from './Conversations/useNavigateToConvo';
 import useGetConversation from './Conversations/useGetConversation';
 import { useChatSettings } from '~/Providers/ChatSettingsContext';
@@ -136,6 +137,7 @@ const useNewConvo = (index = 0, { routed = true }: { routed?: boolean } = {}) =>
   const [files, setFiles] = useAtom(filesFamily(index));
   const setSubmission = useSetAtom(submissionByIndex(index));
   const { data: endpointsConfig = {} as TEndpointsConfig } = useGetEndpointsQuery();
+  const { data: runtimeModeData } = useDshRuntimeMode();
   const queryClient = useQueryClient();
   const storedAgentId = getLocalStorageItems().lastConversationSetup?.agent_id;
   const storedAgent = queryClient.getQueryState<Agent>([QueryKeys.agent, storedAgentId]);
@@ -238,6 +240,18 @@ const useNewConvo = (index = 0, { routed = true }: { routed?: boolean } = {}) =>
               }
               return !!endpointsConfig?.[ep];
             }) as EModelEndpoint;
+          }
+
+          // 运行形态三态：仅对空白新会话，按用户持久化的默认形态把端点切到对应 endpoint；
+          // 已有会话 endpoint 落库，不在此改写。形态只决定走哪个端点，不动引擎语义。
+          const runtimeMode = runtimeModeData?.mode;
+          const modeEndpoint = runtimeMode ? RUNTIME_ENDPOINTS[runtimeMode] : undefined;
+          if (
+            modeEndpoint &&
+            endpointsConfig?.[modeEndpoint] &&
+            (conversation.conversationId === Constants.NEW_CONVO || !conversation.conversationId)
+          ) {
+            defaultEndpoint = modeEndpoint as EModelEndpoint;
           }
 
           const endpointType = getEndpointField(endpointsConfig, defaultEndpoint, 'type');

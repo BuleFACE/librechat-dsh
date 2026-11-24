@@ -76,6 +76,7 @@ import useAttachTarget from '~/hooks/Input/useAttachTarget';
 import { handedComposerFilesFamily } from '~/store/handoff';
 import { chatDirectionAtom } from '~/store/chatDirection';
 import ProjectLandingChip from '../ProjectLandingChip';
+import RuntimeModeBar from './RuntimeModeBar';
 import useHasAccess from '~/hooks/Roles/useHasAccess';
 import useDictation from '~/hooks/Input/useDictation';
 import { useGetStartupConfig } from '~/data-provider';
@@ -816,6 +817,7 @@ const ChatForm = memo(function ChatForm({
       }
     >
       <TextareaHeader addedConvo={addedConvo} setAddedConvo={setAddedConvo} />
+      <RuntimeModeBar />
       <Tray
         items={composerItems}
         focusComposer={focusTextArea}

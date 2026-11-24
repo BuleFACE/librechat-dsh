@@ -16,16 +16,20 @@ interface:
 registration:
   socialLogins: []
 
-# 只挂一个 custom endpoint：指向自研 platform-core 的 OpenAI 兼容 facade
-# 地址与密钥全部来自环境变量，禁止在 yaml 里写死内网地址
-# 模型映射（与 platform-core config.base.yaml facade.models 对齐）：
+# 三套 custom endpoint，对应门户「运行形态」三态（local / cloud / chat）：
+#   - DSH 本地：本地 platform-core facade → 本地 DSH
+#   - DSH 云主机：云主机 platform-core facade → 暖池
+#   - 直连模型：直连大模型 API，完全绕过 DSH（不起会话、不分配 Pod、不走引擎适配器）
+# 地址与密钥全部来自环境变量；仓库跟踪文件只保留回环默认值，禁止写死任何内网/外网地址。
+# 模型映射（DSH 两侧与 platform-core config.base.yaml facade.models 对齐）：
 #   dsh-default —— 通用默认模型，同时作为会话标题模型（titleModel）
 #   dsh-code    —— 代码引擎模型
+# 直连模型沿用引擎同一家 provider 的模型 id；密钥只在服务端注入，浏览器只拿模型清单。
 endpoints:
   custom:
-    - name: "DSH 引擎"
-      apiKey: "${DSH_FACADE_APIKEY}"
-      baseURL: "${DSH_FACADE_BASEURL}"
+    - name: "DSH 本地"
+      apiKey: "${DSH_LOCAL_APIKEY}"
+      baseURL: "${DSH_LOCAL_BASEURL}"
       models:
         default:
           - dsh-default
@@ -33,4 +37,27 @@ endpoints:
         fetch: true
       titleConvo: true
       titleModel: "dsh-default"
-      modelDisplayLabel: "DSH"
+      modelDisplayLabel: "DSH 本地"
+
+    - name: "DSH 云主机"
+      apiKey: "${DSH_CLOUD_APIKEY}"
+      baseURL: "${DSH_CLOUD_BASEURL}"
+      models:
+        default:
+          - dsh-default
+          - dsh-code
+        fetch: true
+      titleConvo: true
+      titleModel: "dsh-default"
+      modelDisplayLabel: "DSH 云主机"
+
+    - name: "直连模型"
+      apiKey: "${DIRECT_APIKEY}"
+      baseURL: "${DIRECT_BASEURL}"
+      models:
+        default:
+          - doubao-seed-evolving
+        fetch: false
+      titleConvo: true
+      titleModel: "doubao-seed-evolving"
+      modelDisplayLabel: "对话直连"

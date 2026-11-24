@@ -101,7 +101,7 @@ const NavIconButton = memo(function NavIconButton({
 
   return (
     <TooltipAnchor
-      description={localize(link.title)}
+      description={link.disabled && link.disabledReason ? link.disabledReason : localize(link.title)}
       side={tooltipSide}
       render={
         <Button
