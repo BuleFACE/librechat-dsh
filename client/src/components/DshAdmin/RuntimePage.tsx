@@ -75,7 +75,22 @@ export default function RuntimePage() {
     releaseMutation.mutate(
       { sessionId: row.sessionId, reason: 'admin-panel-force-release' },
       {
-        onSuccess: () => showToast({ status: 'success', message: `会话 ${row.sessionId} 已回收` }),
+        // CR-021：按三态分级呈现，禁止把 local-only / failed 弹成“已回收”成功提示。
+        onSuccess: (data) => {
+          if (data.outcome === 'released') {
+            showToast({ status: 'success', message: `会话 ${row.sessionId} 已回收` });
+          } else if (data.outcome === 'local-only') {
+            showToast({
+              status: 'warning',
+              message: `会话 ${row.sessionId}：本地登记已摘除，调度器未确认释放，需人工核对`,
+            });
+          } else {
+            showToast({
+              status: 'error',
+              message: `会话 ${row.sessionId} 回收失败：调度器拒绝释放（${data.scheduler.status}）`,
+            });
+          }
+        },
         onError: (err) => showToast({ status: 'error', message: err instanceof Error ? err.message : '回收失败' }),
         onSettled: () => setPendingId(null),
       },

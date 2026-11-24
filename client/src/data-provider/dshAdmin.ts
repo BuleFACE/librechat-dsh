@@ -104,6 +104,20 @@ export interface RuntimeSnapshot {
   localHandles: LocalHandleView[];
 }
 
+/** 强制回收三态（与 platform-core ForceReleaseResult 对齐，CR-021） */
+export type ReleaseOutcome = 'released' | 'local-only' | 'failed';
+
+export interface ForceReleaseResult {
+  sessionId: string;
+  outcome: ReleaseOutcome;
+  /** 兼容字段：仅 `released` 为 true；false 不得按成功呈现 */
+  released: boolean;
+  reason?: string;
+  localDropped: boolean;
+  adapterDropped: boolean;
+  scheduler: { configured: boolean; status: string; error?: string };
+}
+
 export interface AuditEventRecord {
   id: string;
   ts: string;
@@ -276,7 +290,7 @@ export function useDshReleaseSessionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (variables: { sessionId: string; reason?: string }) =>
-      request<{ sessionId: string; released: boolean }>(
+      request<ForceReleaseResult>(
         `/runtime/sessions/${encodeURIComponent(variables.sessionId)}/release`,
         { method: 'POST', body: { reason: variables.reason } },
       ),
