@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { useRecoilValue } from 'recoil';
-import { BarChart3, MessagesSquare } from 'lucide-react';
+import { BarChart3, MessagesSquare, ShieldCheck } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useUserKeyQuery } from 'librechat-data-provider/react-query';
 import { getConfigDefaults, getEndpointField } from 'librechat-data-provider';
 import type { TEndpointsConfig } from 'librechat-data-provider';
 import type { NavLink } from '~/common';
+import type { TranslationKeys } from '~/hooks';
 import { useGetEndpointsQuery, useGetStartupConfig, useInsightsAccessQuery } from '~/data-provider';
 import ConversationsSection from '~/components/UnifiedSidebar/ConversationsSection';
 import useSideNavLinks from '~/hooks/Nav/useSideNavLinks';
@@ -77,11 +78,28 @@ export default function useUnifiedSidebarLinks() {
       Component: ConversationsSection,
     };
 
+    // 前端仅按角色隐藏入口；访问 /dsh-admin 的强制鉴权在门户服务端路由守卫完成（JWT + ACCESS_ADMIN）。
+    const dshAdminLink: NavLink | null =
+      user?.role === 'ADMIN'
+        ? {
+            title: 'DSH 管理' as unknown as TranslationKeys,
+            label: 'DSH 管理',
+            icon: ShieldCheck,
+            id: 'dsh-admin',
+            onClick: () => {
+              if (!location.pathname.startsWith('/dsh-admin')) {
+                navigate('/dsh-admin');
+              }
+            },
+          }
+        : null;
+    const adminLinks = dshAdminLink ? [dshAdminLink] : [];
+
     if (
       !insightsFeatureEnabled ||
       (!isInsightsRoute && !isInsightsAccessLoading && insightsAccess?.access !== true)
     ) {
-      return [conversationLink, ...sideNavLinks];
+      return [conversationLink, ...adminLinks, ...sideNavLinks];
     }
 
     const insightsLink: NavLink = {
@@ -100,8 +118,9 @@ export default function useUnifiedSidebarLinks() {
     const nextLinks = [...sideNavLinks];
     nextLinks.splice(mcpIndex >= 0 ? mcpIndex + 1 : nextLinks.length, 0, insightsLink);
 
-    return [conversationLink, ...nextLinks];
+    return [conversationLink, ...adminLinks, ...nextLinks];
   }, [
+    user?.role,
     insightsAccess?.access,
     insightsFeatureEnabled,
     isInsightsAccessLoading,

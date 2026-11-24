@@ -45,6 +45,11 @@ const loadInsightsView = () =>
     Component: m.default,
   }));
 
+const loadDshAdmin = () =>
+  importWithRecovery(() => import('~/components/DshAdmin')).then((m) => ({
+    Component: m.default,
+  }));
+
 const loadProjectsView = () =>
   importWithRecovery(() => import('~/components/Projects')).then((m) => ({
     Component: m.ProjectsView,
@@ -190,6 +195,10 @@ export const router = createBrowserRouter(
                 {
                   path: 'insights',
                   lazy: loadInsightsView,
+                },
+                {
+                  path: 'dsh-admin/:tab?',
+                  lazy: loadDshAdmin,
                 },
                 {
                   path: 'skills/new',
