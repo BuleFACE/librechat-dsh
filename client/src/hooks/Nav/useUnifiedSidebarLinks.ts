@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useRecoilValue } from 'recoil';
-import { BarChart3, MessagesSquare, Puzzle, ShieldCheck, Plug } from 'lucide-react';
+import { BarChart3, MessagesSquare, Puzzle, ShieldCheck, Plug, FolderOpen } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useUserKeyQuery } from 'librechat-data-provider/react-query';
 import { getConfigDefaults, getEndpointField } from 'librechat-data-provider';
@@ -19,6 +19,11 @@ import store from '~/store';
 /** 会话内插件面板按需加载，不进启动包。 */
 const DshSessionPluginsPanel = lazyWithRecovery(
   () => import('~/components/SidePanel/DshSessionPlugins/SessionPluginsPanel'),
+);
+
+/** 会话内文件（工作区产物）面板按需加载，不进启动包。 */
+const DshWorkspaceFilesPanel = lazyWithRecovery(
+  () => import('~/components/SidePanel/DshWorkspaceFiles/WorkspaceFilesPanel'),
 );
 
 const defaultInterface = getConfigDefaults().interface;
@@ -122,7 +127,19 @@ export default function useUnifiedSidebarLinks() {
             Component: DshSessionPluginsPanel,
           }
         : null;
-    const sessionLinks = sessionPluginsLink ? [sessionPluginsLink] : [];
+    const workspaceFilesLink: NavLink | null =
+      isChatRoute && !isChatDirect
+        ? {
+            title: '文件' as unknown as TranslationKeys,
+            label: '文件',
+            icon: FolderOpen,
+            id: 'dsh-workspace-files',
+            Component: DshWorkspaceFilesPanel,
+          }
+        : null;
+    const sessionLinks = [sessionPluginsLink, workspaceFilesLink].filter(
+      (link): link is NavLink => link !== null,
+    );
 
     // 前端仅按角色隐藏入口；访问 /dsh-admin 的强制鉴权在门户服务端路由守卫完成（JWT + ACCESS_ADMIN）。
     // 对话态下管理入口置灰并注明原因。

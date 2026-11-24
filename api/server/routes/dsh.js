@@ -22,6 +22,8 @@
  */
 const express = require('express');
 const mongoose = require('mongoose');
+const { Readable } = require('node:stream');
+const { ZipStoreWriter } = require('~/server/workspace/zip-store');
 const { SystemCapabilities } = require('@librechat/data-schemas');
 const { requireCapability } = require('~/server/middleware/roles/capabilities');
 const { requireJwtAuth } = require('~/server/middleware');
@@ -32,6 +34,10 @@ const REQUEST_TIMEOUT_MS = Number(process.env.DSH_PLATFORM_TIMEOUT_MS ?? 10000);
 
 /** 运行形态合法取值；与客户端 data-provider/dsh.ts 的 RUNTIME_MODES 对齐。 */
 const RUNTIME_MODES = ['local', 'cloud', 'chat'];
+
+/** 会话 id / 产物摘要合法字符集（与平台 archive.types.ts 口径一致）。 */
+const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const CHECKSUM_RE = /^[a-f0-9]{64}$/u;
 
 /** 运行形态持久化集合：按 userId 存一条小文档（原生 Mongo 集合，不新增 schema/model，
  *  避免改动只读 dist 下的 packages 模型定义；选型理由见 _probe 文档）。 */
@@ -412,6 +418,295 @@ router.get('/runtime/status', async (req, res) => {
     probeDirect(targets.direct),
   ]);
   return res.json({ local, cloud, direct });
+});
+
+/* 10. 工作区产物下载（会话归属强校验；internal token 只在服务端，绝不下发浏览器） */
+
+/** 上游 GET JSON（不直接写 res），供归属回查与清单解析复用。 */
+async function upstreamGetJson(url, headers) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const upstream = await fetch(url, {
+      method: 'GET',
+      headers: { accept: 'application/json', ...headers },
+      signal: controller.signal,
+    });
+    const text = await upstream.text();
+    let payload = {};
+    try {
+      payload = text ? JSON.parse(text) : {};
+    } catch {
+      payload = { raw: text };
+    }
+    return { status: upstream.status, payload };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 上游错误 → 门户中文错误映射。 */
+function upstreamWorkspaceError(status) {
+  if (status === 401 || status === 403) {
+    return { status: 403, code: 'FORBIDDEN', message: '无权访问该会话产物' };
+  }
+  if (status === 404) {
+    return { status: 404, code: 'NOT_FOUND', message: '产物不存在或已被清理' };
+  }
+  if (status === 503) {
+    return { status: 503, code: 'ARCHIVE_UNAVAILABLE', message: '归档未开启或暂不可用' };
+  }
+  return { status: 502, code: 'UPSTREAM_ERROR', message: `平台上游错误（HTTP ${status}）` };
+}
+
+/** 清单解包：兼容 `{artifacts:[]}` / 裸数组 / 单条对象。 */
+function unwrapArtifacts(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (payload && typeof payload === 'object') {
+    if (Array.isArray(payload.artifacts)) return payload.artifacts;
+    if (typeof payload.checksum === 'string') return [payload];
+  }
+  return [];
+}
+
+/**
+ * 下发前剥离存储直链（file:// / s3:// 等 ref）：前端只走门户代理，
+ * 不暴露后端存储路径，也不允许拼直链绕权限。
+ */
+function sanitizeArtifactMeta(item) {
+  if (!item || typeof item !== 'object') return null;
+  const meta = {
+    relPath: typeof item.relPath === 'string' ? item.relPath : '',
+    checksum: typeof item.checksum === 'string' ? item.checksum : '',
+    size: typeof item.size === 'number' ? item.size : 0,
+  };
+  if (typeof item.createdAt === 'string') meta.createdAt = item.createdAt;
+  return meta.relPath && meta.checksum ? meta : null;
+}
+
+/**
+ * 规范化 ZIP 条目路径：拒绝 `..` / 绝对路径 / 反斜杠 / NUL；跳过隐藏文件与隐藏目录。
+ * 非法返回 null（调用方跳过该条目）。
+ */
+function sanitizeEntryName(relPath) {
+  if (typeof relPath !== 'string' || !relPath.trim()) return null;
+  const normalized = relPath.trim().replace(/\\/g, '/');
+  if (normalized.startsWith('/')) return null;
+  const parts = normalized.split('/').filter(Boolean);
+  if (parts.length === 0) return null;
+  if (parts.some((seg) => seg === '..' || seg === '.' || seg.includes('\0'))) return null;
+  if (parts.some((seg) => seg.startsWith('.'))) return null;
+  return parts.join('/');
+}
+
+/**
+ * 解析并校验当前 JWT 用户可访问的平台会话。
+ *
+ * 归属口径（禁止只凭客户端传 sid 拿别人文件）：
+ *  - 优先按 conversationId 调平台 `/v1/conversations/:cid/session` 推导 sid；
+ *  - 平台会话映射不按主体过滤，因此拿到 sid 后必须再查 `/v1/sessions/mine` 回查归属；
+ *  - 只传 sid 时同样必须出现在我的会话清单里；
+ *  - conversationId 与 sid 同时给出且不一致 → 403。
+ * 解析失败时已写 res，返回 null；成功返回 sid。
+ */
+async function resolveWorkspaceSession(req, res, { conversationId, sessionId }) {
+  const { baseUrl, internalToken } = platformConfig();
+  if (!baseUrl) {
+    return res.status(503).json({ error: { code: 'CONFIG_MISSING', message: '平台地址未配置（DSH_PLATFORM_BASEURL）' } }) && null;
+  }
+  if (!internalToken) {
+    return res.status(503).json({ error: { code: 'CONFIG_MISSING', message: '内部令牌未配置（DSH_PLATFORM_INTERNAL_TOKEN / DSH_PLATFORM_ADMIN_TOKEN）' } }) && null;
+  }
+
+  const headers = { 'x-internal-token': internalToken, 'x-dsh-principal': principalOf(req) };
+  const cid = String(conversationId || '').trim();
+  const qsid = String(sessionId || '').trim();
+  let sid = '';
+
+  if (cid) {
+    const mapped = await upstreamGetJson(
+      `${baseUrl}/v1/conversations/${encodeURIComponent(cid)}/session`,
+      headers,
+    );
+    if (mapped.status === 401 || mapped.status === 403) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: '无权访问该会话产物' } }) && null;
+    }
+    if (mapped.status >= 400) {
+      return res.status(502).json({ error: { code: 'UPSTREAM_ERROR', message: `会话映射查询失败（HTTP ${mapped.status}）` } }) && null;
+    }
+    const mappedSid = typeof mapped.payload.sessionId === 'string' ? mapped.payload.sessionId : '';
+    if (!mappedSid) {
+      return res.status(404).json({ error: { code: 'NO_SESSION_MAPPED', message: '当前会话尚未关联 DSH 会话，暂无产物' } }) && null;
+    }
+    if (qsid && qsid !== mappedSid) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: '会话与产物归属不一致，拒绝访问' } }) && null;
+    }
+    sid = mappedSid;
+  } else if (qsid) {
+    if (!SESSION_ID_RE.test(qsid)) {
+      return res.status(400).json({ error: { code: 'INVALID_SESSION', message: '会话标识非法' } }) && null;
+    }
+    sid = qsid;
+  } else {
+    return res.status(400).json({ error: { code: 'MISSING_SCOPE', message: '缺少会话标识（conversationId 或 sessionId）' } }) && null;
+  }
+
+  // 归属回查：sid 必须在当前 JWT 用户的我的会话清单内。
+  const mine = await upstreamGetJson(`${baseUrl}/v1/sessions/mine`, headers);
+  if (mine.status === 401 || mine.status === 403) {
+    return res.status(403).json({ error: { code: 'FORBIDDEN', message: '无权访问该会话产物' } }) && null;
+  }
+  if (mine.status >= 400) {
+    return res.status(502).json({ error: { code: 'UPSTREAM_ERROR', message: `会话归属查询失败（HTTP ${mine.status}）` } }) && null;
+  }
+  const mineList = Array.isArray(mine.payload.sessions) ? mine.payload.sessions : [];
+  const owned = mineList.some((item) => item && item.sessionId === sid);
+  if (!owned) {
+    return res.status(403).json({ error: { code: 'FORBIDDEN', message: '无权访问该会话产物（会话不属于当前用户）' } }) && null;
+  }
+  return sid;
+}
+
+/** 拉取单条产物字节；不存在/失败返回 null。 */
+async function fetchArtifactBytes(baseUrl, internalToken, sid, checksum) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const upstream = await fetch(
+      `${baseUrl}/internal/workspace/artifacts/${encodeURIComponent(sid)}/${checksum}`,
+      { headers: { 'x-internal-token': internalToken }, signal: controller.signal },
+    );
+    if (!upstream.ok) return null;
+    return Buffer.from(await upstream.arrayBuffer());
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 产物清单（门户代理，归属已校验）。 */
+router.get('/workspace/artifacts', async (req, res) => {
+  const sid = await resolveWorkspaceSession(req, res, {
+    conversationId: req.query.conversationId,
+    sessionId: req.query.sessionId,
+  });
+  if (!sid) return;
+  const { baseUrl, internalToken } = platformConfig();
+  const list = await upstreamGetJson(
+    `${baseUrl}/internal/workspace/artifacts/${encodeURIComponent(sid)}`,
+    { 'x-internal-token': internalToken },
+  );
+  if (list.status >= 400) {
+    const err = upstreamWorkspaceError(list.status);
+    return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+  }
+  const artifacts = unwrapArtifacts(list.payload).map(sanitizeArtifactMeta).filter(Boolean);
+  res.json({ artifacts });
+});
+
+/** 单文件下载（流式回传；文件名取清单 relPath basename）。 */
+router.get('/workspace/artifacts/:checksum', async (req, res) => {
+  const checksum = req.params.checksum;
+  if (!CHECKSUM_RE.test(checksum)) {
+    return res.status(400).json({ error: { code: 'INVALID_CHECKSUM', message: '产物标识非法' } });
+  }
+  const sid = await resolveWorkspaceSession(req, res, {
+    conversationId: req.query.conversationId,
+    sessionId: req.query.sessionId,
+  });
+  if (!sid) return;
+  const { baseUrl, internalToken } = platformConfig();
+
+  // 取清单以还原原始文件名（清单不含载荷字节）。
+  const list = await upstreamGetJson(
+    `${baseUrl}/internal/workspace/artifacts/${encodeURIComponent(sid)}`,
+    { 'x-internal-token': internalToken },
+  );
+  const meta = unwrapArtifacts(list.payload).find((item) => item && item.checksum === checksum);
+  const safeName = meta?.relPath ? sanitizeEntryName(meta.relPath) : null;
+  const basename = safeName ? safeName.split('/').pop() : null;
+  const filename = basename || checksum;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let upstream;
+  try {
+    upstream = await fetch(
+      `${baseUrl}/internal/workspace/artifacts/${encodeURIComponent(sid)}/${checksum}`,
+      { headers: { 'x-internal-token': internalToken }, signal: controller.signal },
+    );
+  } catch (error) {
+    clearTimeout(timer);
+    return res.status(502).json({ error: { code: 'UPSTREAM_ERROR', message: `产物下载失败：${String(error && error.message || error)}` } });
+  }
+  clearTimeout(timer);
+
+  if (!upstream.ok) {
+    const err = upstreamWorkspaceError(upstream.status);
+    return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+  }
+
+  res.setHeader('content-type', upstream.headers.get('content-type') || 'application/octet-stream');
+  const length = upstream.headers.get('content-length');
+  if (length) res.setHeader('content-length', length);
+  res.setHeader(
+    'content-disposition',
+    `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
+  );
+  Readable.fromWeb(upstream.body).pipe(res);
+});
+
+/** 整包 ZIP 下载：服务端逐条拉取、流式打包（STORE），不一次性读进内存。 */
+router.get('/workspace/zip', async (req, res) => {
+  const sid = await resolveWorkspaceSession(req, res, {
+    conversationId: req.query.conversationId,
+    sessionId: req.query.sessionId,
+  });
+  if (!sid) return;
+  const { baseUrl, internalToken } = platformConfig();
+
+  const list = await upstreamGetJson(
+    `${baseUrl}/internal/workspace/artifacts/${encodeURIComponent(sid)}`,
+    { 'x-internal-token': internalToken },
+  );
+  if (list.status >= 400) {
+    const err = upstreamWorkspaceError(list.status);
+    return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+  }
+
+  const metas = unwrapArtifacts(list.payload).filter(
+    (item) => item && typeof item.checksum === 'string' && CHECKSUM_RE.test(item.checksum),
+  );
+  const entries = [];
+  for (const meta of metas) {
+    const name = sanitizeEntryName(meta.relPath);
+    if (name) entries.push({ name, checksum: meta.checksum });
+  }
+  if (entries.length === 0) {
+    return res.status(404).json({ error: { code: 'EMPTY_ARTIFACTS', message: '本会话暂无产物可打包' } });
+  }
+
+  const zipName = `${sid}-产物.zip`;
+  res.setHeader('content-type', 'application/zip');
+  res.setHeader('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(zipName)}`);
+
+  const writer = new ZipStoreWriter(res);
+  try {
+    for (const entry of entries) {
+      const data = await fetchArtifactBytes(baseUrl, internalToken, sid, entry.checksum);
+      if (!data) continue;
+      await writer.addEntry(entry.name, data);
+    }
+    await writer.finalize();
+    res.end();
+  } catch (error) {
+    if (!res.headersSent) {
+      res.status(502).json({ error: { code: 'UPSTREAM_ERROR', message: `打包产物失败：${String(error && error.message || error)}` } });
+    } else {
+      res.destroy();
+    }
+  }
 });
 
 module.exports = router;

@@ -89,6 +89,15 @@ export interface DshConversationSession {
   plugins?: DshBoundPlugin[];
 }
 
+/** 会话产物元数据（平台 listArtifacts 口径；createdAt 上游未回显时缺省）。 */
+export interface DshWorkspaceArtifact {
+  relPath: string;
+  checksum: string;
+  size: number;
+  ref?: string;
+  createdAt?: string;
+}
+
 /* ---------- 响应解包：兼容 `{plugins:[...]}` / `{presets:[...]}` / 裸数组 ---------- */
 
 function unwrap<T>(payload: unknown, key: string): T[] {
@@ -255,4 +264,26 @@ export function useDshRuntimeModeMutation() {
       void queryClient.invalidateQueries({ queryKey: ['dsh', 'runtime', 'status'] });
     },
   });
+}
+
+/* ---------- 工作区产物下载 ---------- */
+
+/** 会话产物清单（门户代理；归属由服务端按 JWT 校验）。 */
+export function useDshWorkspaceArtifacts(conversationId?: string, enabled = true) {
+  return useQuery<{ artifacts: DshWorkspaceArtifact[] }>({
+    queryKey: ['dsh', 'workspace', 'artifacts', conversationId ?? ''],
+    enabled: enabled && Boolean(conversationId),
+    queryFn: () => {
+      const q = conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : '';
+      return request<{ artifacts: DshWorkspaceArtifact[] }>(`/workspace/artifacts${q}`);
+    },
+  });
+}
+
+/** 单文件 / 整包 ZIP 下载地址（走门户代理，不拼 MinIO/对象存储直链）。 */
+export function workspaceArtifactUrl(conversationId: string, checksum?: string): string {
+  const q = `conversationId=${encodeURIComponent(conversationId)}`;
+  return checksum
+    ? `/api/dsh/workspace/artifacts/${checksum}?${q}`
+    : `/api/dsh/workspace/zip?${q}`;
 }
