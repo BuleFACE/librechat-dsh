@@ -7,6 +7,7 @@ import {
   type DshPlugin,
 } from '~/data-provider';
 import { useAuthContext } from '~/hooks';
+import BrandMark from '~/components/Nav/BrandMark';
 import { Badge, Card, DataTable, StateBlock, truncate } from '~/components/DshAdmin/shared';
 
 const KIND_LABEL: Record<DshPlugin['kind'], string> = {
@@ -62,7 +63,10 @@ export default function PluginsPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <header className="border-border-light border-b px-4 py-3">
-        <h1 className="text-text-primary text-base font-semibold">插件</h1>
+        <div className="flex items-center gap-2.5">
+          <BrandMark className="size-6 object-contain" />
+          <h1 className="text-text-primary text-base font-semibold">插件</h1>
+        </div>
         <p className="text-text-secondary mt-0.5 text-xs">
           DSH 插件与 MCP 工具注册表；全局启停仅管理员可操作，会话内绑定在对话侧栏面板调整。
         </p>

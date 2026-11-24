@@ -4,6 +4,7 @@ import { Constants } from 'librechat-data-provider';
 import { CopyButton } from '@librechat/chat/components';
 import type { TStartupConfig } from 'librechat-data-provider';
 import { useGetStartupConfig } from '~/data-provider';
+import BrandMark from '~/components/Nav/BrandMark';
 import { useLocalize } from '~/hooks';
 
 const UNKNOWN_PLACEHOLDER = '—';
@@ -82,6 +83,13 @@ function About() {
 
   return (
     <div className="text-text-primary flex flex-col text-sm">
+      <div className="mb-4 flex items-center gap-2.5">
+        <BrandMark className="size-7 object-contain" />
+        <div className="flex flex-col">
+          <span className="text-text-primary text-base font-semibold">DSH Agent</span>
+          <span className="text-text-secondary text-xs">DSH 智能体工作台</span>
+        </div>
+      </div>
       <dl className="divide-border-light flex flex-col divide-y">
         <Row label={localize('com_nav_about_version')} value={version} />
         <Row

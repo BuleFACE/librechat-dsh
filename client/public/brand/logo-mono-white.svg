@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="DSH Agent 单色白色">
+  <!-- 单色版：纯 #FFFFFF，对话流镂空透出背景；用于深色底、压图、反白 Logo 位 -->
+  <g fill="#FFFFFF">
+    <circle cx="512" cy="512" r="372" fill="none" stroke="#FFFFFF" stroke-width="16"/>
+    <circle cx="512" cy="140" r="54"/>
+    <circle cx="834.2" cy="326" r="54"/>
+    <circle cx="834.2" cy="698" r="54"/>
+    <circle cx="512" cy="884" r="54"/>
+    <circle cx="189.8" cy="698" r="54"/>
+    <circle cx="189.8" cy="326" r="54"/>
+    <circle cx="698" cy="190.2" r="30"/>
+    <circle cx="884" cy="512" r="30"/>
+    <circle cx="698" cy="833.8" r="30"/>
+    <circle cx="326" cy="833.8" r="30"/>
+    <circle cx="140" cy="512" r="30"/>
+    <circle cx="326" cy="190.2" r="30"/>
+    <path fill-rule="evenodd" d="M477.4 247 L724.2 349.5 Q758.8 369.5 758.8 409.5 L758.8 614.5 Q758.8 654.5 724.2 674.5 L546.6 777 Q512 797 477.4 777 L299.8 674.5 Q265.2 654.5 265.2 614.5 L265.2 409.5 Q265.2 369.5 299.8 349.5 Z
+      M352 406 h160 v46 h-160 Z
+      M352 488 h320 v46 h-320 Z
+      M480 570 h192 v46 h-192 Z"/>
+  </g>
+</svg>

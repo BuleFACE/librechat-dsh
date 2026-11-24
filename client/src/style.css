@@ -2181,3 +2181,20 @@ html[data-input-modality='keyboard']
 .ReactVirtualized__Grid {
   direction: inherit !important;
 }
+
+/* DSH Agent brand mark: the root carries `.light` / `.dark` (see index.html boot
+ * script), so the green mark renders on light and the blue mark on dark. Only one
+ * variant is displayed at a time; the other is hidden by theme, not removed from
+ * the DOM, so a theme switch does not wait on an image fetch. */
+.brand-mark-dark {
+  display: none;
+}
+.light .brand-mark-light {
+  display: inline-block;
+}
+.dark .brand-mark-light {
+  display: none;
+}
+.dark .brand-mark-dark {
+  display: inline-block;
+}

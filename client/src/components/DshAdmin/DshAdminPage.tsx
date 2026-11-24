@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthContext } from '~/hooks';
+import BrandMark from '~/components/Nav/BrandMark';
 import RuntimePage from './RuntimePage';
 import AuditPage from './AuditPage';
 import FourlibPage from './FourlibPage';
@@ -57,7 +58,10 @@ export default function DshAdminPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <header className="border-border-light border-b px-4 py-3">
-        <h1 className="text-text-primary text-base font-semibold">DSH 平台管理</h1>
+        <div className="flex items-center gap-2.5">
+          <BrandMark className="size-6 object-contain" />
+          <h1 className="text-text-primary text-base font-semibold">DSH 平台管理</h1>
+        </div>
         <p className="text-text-secondary mt-0.5 text-xs">会话暖池 · 审计 · 四库归属 · 插件与令牌台账（只读 + 受控动作）</p>
         <nav className="mt-3 flex flex-wrap gap-1.5">
           {tabs.map((tab) => (

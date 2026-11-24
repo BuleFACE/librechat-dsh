@@ -3,6 +3,7 @@ import { MutationKeys, QueryKeys } from 'librechat-data-provider';
 import { Alert, Button, Spinner, ThemeSelector } from '@librechat/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Check, ChevronDown, ExternalLink, ShieldCheck, UserRound } from 'lucide-react';
+import BrandMark from '~/components/Nav/BrandMark';
 import type {
   ChannelIdentityClient,
   ChannelIdentityError,
@@ -63,7 +64,7 @@ function OwnedLink({
   api,
   accountLabel,
   agentLabel,
-  appTitle = 'LibreChat',
+  appTitle = 'DSH Agent',
   principalKey,
   ticket: suppliedTicket,
   onTicketResult,
@@ -174,7 +175,7 @@ function OwnedLink({
     >
       <div className="w-full max-w-lg">
         <div className="mb-6 flex items-center justify-center gap-2.5">
-          <img src="assets/logo.svg" alt="" className="size-7 object-contain" />
+          <BrandMark alt="" className="size-7 object-contain" />
           <span className="text-lg font-semibold">{appTitle}</span>
         </div>
         <section className="border-border-light bg-surface-secondary overflow-hidden rounded-2xl border shadow-sm">

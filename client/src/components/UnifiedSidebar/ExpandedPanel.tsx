@@ -6,6 +6,7 @@ import type { NavLink } from '~/common';
 import { useShortcutAriaKey, useShortcutHint } from '~/hooks/useKeyboardShortcuts';
 import { useActivePanel, resolveActivePanel, DEFAULT_PANEL } from '~/Providers';
 import AgentMarketplaceButton from '~/components/Nav/AgentMarketplaceButton';
+import BrandMark from '~/components/Nav/BrandMark';
 import { CLOSE_SIDEBAR_ID } from '~/components/Chat/Menus/OpenSidebar';
 import useDirection, { inlineSide } from '~/hooks/Nav/useDirection';
 import useNewChat from '~/hooks/Conversations/useNewChat';
@@ -152,6 +153,9 @@ function ExpandedPanel({
 
   return (
     <div className="border-border-light bg-surface-sidebar flex h-full shrink-0 flex-col gap-2 border-e px-2 py-2">
+      <div className="flex h-9 w-9 items-center justify-center" aria-label="DSH Agent">
+        <BrandMark className="size-6 object-contain" />
+      </div>
       <TooltipAnchor
         side={tooltipSide}
         description={toggleSidebarHint}
