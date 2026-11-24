@@ -7,6 +7,7 @@ import {
   renderSearchResults,
   renderCustomGroups,
 } from './components';
+import { PresetSection } from './components/PresetSection';
 import { ModelSelectorProvider, useModelSelectorContext } from './ModelSelectorContext';
 import { useShortcutAriaKey, useShortcutHint } from '~/hooks/useKeyboardShortcuts';
 import { ModelSelectorChatProvider } from './ModelSelectorChatContext';
@@ -119,6 +120,8 @@ function ModelSelectorContent() {
               modelSpecs?.filter((spec) => !spec.group) || [],
               selectedValues.modelSpec || '',
             )}
+            {/* DSH 预设分区（数据源 /api/dsh/presets，选中即切换到对应预设模型） */}
+            <PresetSection />
             {/* Render endpoints (will include grouped specs matching endpoint names) */}
             {renderEndpoints(mappedEndpoints ?? [])}
             {/* Render custom groups (specs with group field not matching any endpoint) */}

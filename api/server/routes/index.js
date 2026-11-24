@@ -46,6 +46,7 @@ const mcp = require('./mcp');
 const rum = require('./rum');
 const insights = require('./insights');
 const dshAdmin = require('./dshAdmin');
+const dsh = require('./dsh');
 
 module.exports = {
   pullRequests,
@@ -96,4 +97,5 @@ module.exports = {
   staticRoute,
   accessPermissions,
   dshAdmin,
+  dsh,
 };

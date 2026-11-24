@@ -50,6 +50,11 @@ const loadDshAdmin = () =>
     Component: m.default,
   }));
 
+const loadDshPlugins = () =>
+  importWithRecovery(() => import('~/components/DshPlugins')).then((m) => ({
+    Component: m.default,
+  }));
+
 const loadProjectsView = () =>
   importWithRecovery(() => import('~/components/Projects')).then((m) => ({
     Component: m.ProjectsView,
@@ -199,6 +204,10 @@ export const router = createBrowserRouter(
                 {
                   path: 'dsh-admin/:tab?',
                   lazy: loadDshAdmin,
+                },
+                {
+                  path: 'dsh/plugins',
+                  lazy: loadDshPlugins,
                 },
                 {
                   path: 'skills/new',

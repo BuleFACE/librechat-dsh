@@ -215,6 +215,23 @@ export async function initializeCustom(
     ...configuredEndpoint,
     customParams: resolveCustomEndpointParameters(configuredEndpoint, CUSTOM_BASE_URL),
   };
+
+  /**
+   * 契约 4.4：向自定义端点上送请求体时补 `conversation_id`，供平台做会话映射。
+   * 只在请求体带 conversationId 时注入到 addParams（随既有 addParams 合并路径进入
+   * 出站 body 的 modelKwargs）；不改动其他字段，无 conversationId 时行为与原先一致。
+   */
+  const conversationId =
+    typeof requestBody?.conversationId === 'string' && requestBody.conversationId
+      ? requestBody.conversationId
+      : '';
+  const scopedEndpointConfig = conversationId
+    ? {
+        ...endpointConfig,
+        addParams: { ...(endpointConfig.addParams ?? {}), conversation_id: conversationId },
+      }
+    : endpointConfig;
+
   const userProvidesKey = isUserProvided(CUSTOM_API_KEY);
   const userProvidesURL = isUserProvided(CUSTOM_BASE_URL);
 
@@ -330,7 +347,7 @@ export async function initializeCustom(
   }
 
   const customOptions = buildCustomOptions(
-    endpointConfig,
+    scopedEndpointConfig,
     appConfig,
     endpointTokenConfig,
     !userProvidesURL,
@@ -357,7 +374,7 @@ export async function initializeCustom(
       baseURL,
       modelOptions: modelOptions as AnthropicModelOptions,
       inferenceParameters,
-      endpointConfig,
+      endpointConfig: scopedEndpointConfig,
       userProvidesURL,
       allowedAddresses: appConfig?.endpoints?.allowedAddresses,
     });

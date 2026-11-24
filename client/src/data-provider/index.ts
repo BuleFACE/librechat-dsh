@@ -29,3 +29,4 @@ export * from './tags';
 export * from './MCP';
 export * from './SSE';
 export * from './dshAdmin';
+export * from './dsh';

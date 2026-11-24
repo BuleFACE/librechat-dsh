@@ -4,6 +4,7 @@ import { MorphIcon } from '@librechat/client';
 import { VisuallyHidden } from '@ariakit/react';
 import { CheckCircle2, EarthIcon } from 'lucide-react';
 import { isAgentsEndpoint, isAssistantsEndpoint } from 'librechat-data-provider';
+import { useDshPresets } from '~/data-provider';
 import type { Endpoint } from '~/common';
 import { resolveProviderIcon } from '~/hooks/Endpoint/useProviderIcon';
 import { createEndpointIcon } from '~/hooks/Endpoint/useEndpoints';
@@ -40,6 +41,7 @@ function EndpointModelItemComponent({
   setSize,
 }: EndpointModelItemProps) {
   const localize = useLocalize();
+  const { data: presets } = useDshPresets();
   const { handleSelectModel, selectedValues, endpointsConfig } = useModelSelectorContext();
   const {
     endpoint: selectedEndpoint,
@@ -64,6 +66,14 @@ function EndpointModelItemComponent({
     endpoint.assistantNames?.[modelId]
   ) {
     modelName = endpoint.assistantNames[modelId];
+  }
+
+  // DSH 预设别名（dsh-preset-<id>）：优先用预设名展示，统一加「预设 ·」前缀。
+  const preset = (presets ?? []).find((item) => item.modelId === modelId);
+  if (preset) {
+    modelName = `预设 · ${preset.name}`;
+  } else if (modelId?.startsWith('dsh-preset-')) {
+    modelName = `预设 · ${modelName}`;
   }
 
   const handleFavoriteClick = (e: React.MouseEvent) => {

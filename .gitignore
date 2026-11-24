@@ -203,3 +203,7 @@ scripts/activity-labels/results/
 
 # 本地残留（不随仓提交）
 node_modules_old_residual/
+
+# 本地探针产物与临时目录（不进提交）
+_probe/
+.tmp/

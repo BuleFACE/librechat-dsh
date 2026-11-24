@@ -2,13 +2,15 @@ version: 1.3.19
 cache: false
 
 interface:
+  # 门户纠偏（契约 4.1）：关闭内置提示词 / 书签 / 多会话 / 预设 / 参数面板 / Agent builder；
+  # 仅保留端点菜单与模型选择。提示词与记忆的入口/接口二次收敛见 roles 权限锁定脚本。
   endpointsMenu: true
   modelSelect: true
   parameters: false
   presets: false
-  prompts: true
-  bookmarks: true
-  multiConvo: true
+  prompts: false
+  bookmarks: false
+  multiConvo: false
   agents: false
 
 registration:

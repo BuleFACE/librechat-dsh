@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useRecoilValue } from 'recoil';
-import { BarChart3, MessagesSquare, ShieldCheck } from 'lucide-react';
+import { BarChart3, MessagesSquare, Puzzle, ShieldCheck, Plug } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useUserKeyQuery } from 'librechat-data-provider/react-query';
 import { getConfigDefaults, getEndpointField } from 'librechat-data-provider';
@@ -12,7 +12,13 @@ import ConversationsSection from '~/components/UnifiedSidebar/ConversationsSecti
 import useSideNavLinks from '~/hooks/Nav/useSideNavLinks';
 import { getRoutePanelLinks } from './routePanels';
 import { useAuthContext } from '~/hooks';
+import { lazyWithRecovery } from '~/lib/assets/lazy';
 import store from '~/store';
+
+/** 会话内插件面板按需加载，不进启动包。 */
+const DshSessionPluginsPanel = lazyWithRecovery(
+  () => import('~/components/SidePanel/DshSessionPlugins/SessionPluginsPanel'),
+);
 
 const defaultInterface = getConfigDefaults().interface;
 
@@ -78,6 +84,32 @@ export default function useUnifiedSidebarLinks() {
       Component: ConversationsSection,
     };
 
+    // 插件全局入口：所有登录用户可见，指向独立全局页 /dsh/plugins（普通用户可进）。
+    const pluginsLink: NavLink = {
+      title: '插件' as unknown as TranslationKeys,
+      label: '插件',
+      icon: Puzzle,
+      id: 'dsh-plugins',
+      onClick: () => {
+        if (!location.pathname.startsWith('/dsh/plugins')) {
+          navigate('/dsh/plugins');
+        }
+      },
+    };
+
+    // 会话内插件面板：仅在对话路由内出现；全局页 / 管理页不占用侧栏面板位。
+    const isChatRoute = location.pathname.startsWith('/c/') || location.pathname === '/c';
+    const sessionPluginsLink: NavLink | null = isChatRoute
+      ? {
+          title: '会话插件' as unknown as TranslationKeys,
+          label: '会话插件',
+          icon: Plug,
+          id: 'dsh-session-plugins',
+          Component: DshSessionPluginsPanel,
+        }
+      : null;
+    const sessionLinks = sessionPluginsLink ? [sessionPluginsLink] : [];
+
     // 前端仅按角色隐藏入口；访问 /dsh-admin 的强制鉴权在门户服务端路由守卫完成（JWT + ACCESS_ADMIN）。
     const dshAdminLink: NavLink | null =
       user?.role === 'ADMIN'
@@ -99,7 +131,7 @@ export default function useUnifiedSidebarLinks() {
       !insightsFeatureEnabled ||
       (!isInsightsRoute && !isInsightsAccessLoading && insightsAccess?.access !== true)
     ) {
-      return [conversationLink, ...adminLinks, ...sideNavLinks];
+      return [conversationLink, pluginsLink, ...sessionLinks, ...adminLinks, ...sideNavLinks];
     }
 
     const insightsLink: NavLink = {
@@ -118,7 +150,7 @@ export default function useUnifiedSidebarLinks() {
     const nextLinks = [...sideNavLinks];
     nextLinks.splice(mcpIndex >= 0 ? mcpIndex + 1 : nextLinks.length, 0, insightsLink);
 
-    return [conversationLink, ...adminLinks, ...nextLinks];
+    return [conversationLink, pluginsLink, ...sessionLinks, ...adminLinks, ...nextLinks];
   }, [
     user?.role,
     insightsAccess?.access,
