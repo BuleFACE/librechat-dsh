@@ -215,12 +215,24 @@ export function useDshRuntimeStatus() {
   });
 }
 
+/** 前端驼峰参数 → 上游 audit 接口 snake_case 查询名（与平台控制器 @Query 名一致） */
+const AUDIT_QUERY_MAP: Array<[keyof AuditQueryParams, string]> = [
+  ['sessionId', 'session_id'],
+  ['resourceType', 'resource_type'],
+  ['action', 'action'],
+  ['actor', 'actor'],
+  ['from', 'from'],
+  ['to', 'to'],
+  ['page', 'page'],
+  ['pageSize', 'page_size'],
+];
+
 export function useDshAuditEvents(params: AuditQueryParams) {
   const search = new URLSearchParams();
-  (Object.keys(params) as Array<keyof AuditQueryParams>).forEach((key) => {
+  AUDIT_QUERY_MAP.forEach(([key, upstreamName]) => {
     const value = params[key];
     if (value !== undefined && value !== '') {
-      search.set(key, String(value));
+      search.set(upstreamName, String(value));
     }
   });
   const qs = search.toString();

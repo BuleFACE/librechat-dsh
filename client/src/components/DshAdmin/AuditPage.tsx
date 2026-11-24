@@ -177,7 +177,7 @@ export default function AuditPage() {
           />
           {(data?.items ?? []).length === 0 ? (
             <div className="text-text-secondary p-4 text-sm">
-              暂无审计记录。若本地离线模式未启用审计库（audit.pg.enabled=false），此处为空属正常现象。
+              暂无审计记录。本地未启用审计库（audit.pg.enabled=false）时，事件仅留存内存环形缓冲，重启后清空；如有查询条件，请先放宽过滤。
             </div>
           ) : null}
         </Card>

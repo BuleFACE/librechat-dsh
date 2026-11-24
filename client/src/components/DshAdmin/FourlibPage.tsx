@@ -61,7 +61,9 @@ export default function FourlibPage() {
               formatDateTime(item.updatedAt),
             ])}
           />
-          {resources.length === 0 ? <div className="text-text-secondary p-4 text-sm">当前过滤条件下暂无资源</div> : null}
+          {resources.length === 0 ? (
+            <div className="text-text-secondary p-4 text-sm">未配置四库来源，或当前过滤条件下暂无资源</div>
+          ) : null}
         </Card>
 
         <div className="grid gap-4 lg:grid-cols-2">

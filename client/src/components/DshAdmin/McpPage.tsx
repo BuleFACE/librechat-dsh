@@ -113,7 +113,9 @@ export default function McpPage() {
               return rows;
             })}
           />
-          {binds.length === 0 ? <div className="text-text-secondary p-4 text-sm">暂无会话绑定记录</div> : null}
+          {binds.length === 0 ? (
+            <div className="text-text-secondary p-4 text-sm">暂无插件 / 会话绑定；当前会话尚未绑定任何 MCP 插件</div>
+          ) : null}
         </Card>
 
         <Card title="主令牌台账" description="不含明文 / hash / salt；吊销为受控动作">
