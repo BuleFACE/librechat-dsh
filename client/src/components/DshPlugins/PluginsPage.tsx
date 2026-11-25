@@ -105,8 +105,8 @@ export default function PluginsPage() {
                     onClick={() => onToggleGlobal(plugin)}
                     className={`rounded-md px-2 py-1 text-xs font-medium disabled:opacity-50 ${
                       plugin.globallyEnabled
-                        ? 'text-text-destructive hover:bg-rose-500/10'
-                        : 'text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400'
+                        ? 'text-text-destructive hover:bg-status-error-subtle'
+                        : 'text-status-success hover:bg-status-success-subtle'
                     }`}
                   >
                     {pendingId === plugin.pluginId ? '提交中…' : plugin.globallyEnabled ? '全局停用' : '全局启用'}

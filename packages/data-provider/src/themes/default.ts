@@ -6,24 +6,24 @@ import type { IThemeRGB } from './types';
  */
 export const defaultTheme: IThemeRGB = {
   // Text colors
-  'rgb-text-primary': '33 33 33', // #212121 (gray-800)
+  'rgb-text-primary': '11 107 73', // #0B6B49 (brand ink green, white ground)
   'rgb-text-secondary': '66 66 66', // #424242 (gray-600)
   'rgb-text-secondary-alt': '89 89 89', // #595959 (gray-500)
   'rgb-text-tertiary': '89 89 89', // #595959 (gray-500)
   'rgb-text-muted': '105 110 121', // #696e79 (Click UI text.muted)
-  'rgb-badge-label': '33 33 33', // #212121 (gray-800, matching text-primary)
+  'rgb-badge-label': '11 107 73', // #0B6B49 (brand ink green, matching text-primary)
   'rgb-text-warning': '180 83 9', // #b45309 (amber-700)
   'rgb-text-destructive': '220 38 38', // #dc2626 (red-600)
-  'rgb-shimmer-base': '33 33 33', // #212121 (gray-800), matching text-primary
+  'rgb-shimmer-base': '11 107 73', // #0B6B49 (brand ink green, matching text-primary)
   'rgb-shimmer-dip': '129 130 134', // #818286
 
   // Link and accent colors
-  'rgb-link': '37 99 235', // #2563eb (blue-600)
-  'rgb-link-hover': '29 78 216', // #1d4ed8 (blue-700)
+  'rgb-link': '18 183 106', // #12B76A (brand primary green)
+  'rgb-link-hover': '12 150 86', // #0C9656 (darker brand green)
   'rgb-link-visited': '147 51 234', // #9333ea (purple-600)
-  'rgb-link-prose': '37 99 235', // #2563eb (blue-600, matching link)
-  'rgb-accent-primary': '18 110 107', // #126e6b
-  'rgb-accent-primary-hover': '10 79 83', // #0a4f53
+  'rgb-link-prose': '18 183 106', // #12B76A (brand primary green, matching link)
+  'rgb-accent-primary': '18 183 106', // #12B76A (brand primary green)
+  'rgb-accent-primary-hover': '12 150 86', // #0C9656 (darker brand green)
 
   // Ring colors
   'rgb-ring-primary': '89 89 89', // #595959 (gray-500)
@@ -32,8 +32,8 @@ export const defaultTheme: IThemeRGB = {
 
   // Header colors
   'rgb-header-primary': '255 255 255', // #fff (white)
-  'rgb-header-hover': '247 247 248', // #f7f7f8 (gray-50)
-  'rgb-header-button-hover': '247 247 248', // #f7f7f8 (gray-50)
+  'rgb-header-hover': '243 250 246', // #F3FAF6 (brand panel)
+  'rgb-header-button-hover': '243 250 246', // #F3FAF6 (brand panel)
 
   // Surface colors
   'rgb-surface-active': '236 236 236', // #ececec (gray-100)
@@ -43,26 +43,26 @@ export const defaultTheme: IThemeRGB = {
   'rgb-surface-pressed': '227 227 227', // #e3e3e3 (gray-200), the hover fill
   'rgb-surface-composer-hover': '227 227 227', // #e3e3e3 (gray-200)
   'rgb-surface-primary': '255 255 255', // #fff (white)
-  'rgb-chart-widget-surface': '255 255 255', // #fff (matching surface-primary)
+  'rgb-chart-widget-surface': '243 250 246', // #F3FAF6 (brand panel)
   'rgb-chart-widget-stroke': '227 227 227', // #e3e3e3 (gray-200, matching border-light)
-  'rgb-surface-primary-alt': '247 247 248', // #f7f7f8 (gray-50)
+  'rgb-surface-primary-alt': '243 250 246', // #F3FAF6 (brand panel)
   'rgb-surface-primary-contrast': '236 236 236', // #ececec (gray-100)
-  'rgb-surface-secondary': '247 247 248', // #f7f7f8 (gray-50)
+  'rgb-surface-secondary': '243 250 246', // #F3FAF6 (brand panel)
   'rgb-surface-secondary-alt': '227 227 227', // #e3e3e3 (gray-200)
   'rgb-surface-tertiary': '236 236 236', // #ececec (gray-100)
   'rgb-surface-tertiary-alt': '255 255 255', // #fff (white)
   'rgb-surface-dialog': '255 255 255', // #fff (white)
-  'rgb-dialog-title': '33 33 33', // #212121 (gray-800, matching text-primary)
+  'rgb-dialog-title': '11 107 73', // #0B6B49 (brand ink green, matching text-primary)
   'rgb-surface-overlay': '89 89 89', // #595959 (gray-500)
   'rgb-surface-media-overlay': '0 0 0', // #000 (black, over the user's media in both modes)
   'rgb-text-on-media': '255 255 255', // #fff (white)
   'rgb-surface-media-chip': '255 255 255', // #fff (white), carried at 0.75 alpha
-  'rgb-surface-submit': '4 120 87', // #047857 (green-700)
-  'rgb-surface-submit-hover': '6 95 70', // #065f46 (green-800)
+  'rgb-surface-submit': '18 183 106', // #12B76A (brand primary green)
+  'rgb-surface-submit-hover': '12 150 86', // #0C9656 (darker brand green)
   'rgb-surface-destructive': '185 28 28', // #b91c1c (red-700)
   'rgb-surface-destructive-hover': '153 27 27', // #991b1b (red-800)
   'rgb-surface-chat': '255 255 255', // #fff (white)
-  'rgb-surface-code': '247 247 248', // #f7f7f8 (gray-50)
+  'rgb-surface-code': '243 250 246', // #F3FAF6 (brand panel)
   'rgb-surface-code-body': '255 255 255', // #fff (white)
   'rgb-surface-code-inline': '227 227 227', // #e3e3e3 (gray-200)
   'rgb-prose-bullet': '205 205 205', // #cdcdcd (gray-300)
@@ -79,41 +79,41 @@ export const defaultTheme: IThemeRGB = {
   'rgb-text-fixed': '33 33 33', // #212121 (gray-800) — same in light + dark
 
   // Border colors
-  'rgb-border-light': '227 227 227', // #e3e3e3 (gray-200)
-  'rgb-border-medium': '205 205 205', // #cdcdcd (gray-300)
+  'rgb-border-light': '220 234 227', // #DCEAE3 (brand border)
+  'rgb-border-medium': '220 234 227', // #DCEAE3 (brand border, secondary divider)
   'rgb-border-medium-alt': '205 205 205', // #cdcdcd (gray-300)
   'rgb-border-heavy': '153 150 150', // #999696 (gray-400)
   'rgb-border-xheavy': '89 89 89', // #595959 (gray-500)
-  'rgb-drawer-edge': '247 247 248', // #f7f7f8 (gray-50, the drawer's own fill)
+  'rgb-drawer-edge': '243 250 246', // #F3FAF6 (brand panel, the drawer's own fill)
   'rgb-border-destructive': '220 38 38', // #dc2626 (red-600)
-  'rgb-border-control': '227 227 227', // #e3e3e3 (gray-200), the stock field edge
+  'rgb-border-control': '220 234 227', // #DCEAE3 (brand border, the stock field edge)
   'rgb-border-field-focus': '33 33 33', // #212121 (gray-800, matching focus-control)
   'rgb-focus-subtle': '153 150 150', // #999696 (gray-400, matching border-heavy)
   'rgb-field-fill': '255 255 255', // #fff (white, matching surface-primary)
-  'rgb-field-text': '33 33 33', // #212121 (gray-800, matching text-primary)
+  'rgb-field-text': '11 107 73', // #0B6B49 (brand ink green, matching text-primary)
   'rgb-surface-tooltip': '255 255 255', // matching surface-primary
-  'rgb-text-tooltip': '33 33 33', // matching text-primary
+  'rgb-text-tooltip': '11 107 73', // #0B6B49 (brand ink green, matching text-primary)
   'rgb-alert-error-fill': '254 242 242', // matching status-error-subtle
   'rgb-alert-error-border': '252 165 165', // matching status-error-border
-  'rgb-surface-canvas': '247 247 248', // matching surface-primary-alt
+  'rgb-surface-canvas': '243 250 246', // #F3FAF6 (brand panel, matching surface-primary-alt)
   'rgb-surface-user-message': '236 236 236', // matching surface-tertiary
-  'rgb-surface-card': '247 247 248', // matching surface-secondary
+  'rgb-surface-card': '243 250 246', // #F3FAF6 (brand panel, matching surface-secondary)
   'rgb-surface-card-hover': '236 236 236', // matching surface-tertiary
   'rgb-surface-nav-hover': '227 227 227', // matching surface-active-alt
   'rgb-surface-nav-selected': '227 227 227', // matching surface-active-alt
   'rgb-surface-tab-selected': '236 236 236', // matching surface-tertiary
   'rgb-surface-menu': '255 255 255', // matching presentation
   'rgb-surface-popover': '255 255 255', // matching surface-primary
-  'rgb-border-menu': '227 227 227', // matching border-light
+  'rgb-border-menu': '220 234 227', // #DCEAE3 (brand border, matching border-light)
   'rgb-surface-composer': '255 255 255', // matching surface-chat
-  'rgb-surface-search': '247 247 248', // matching surface-secondary
-  'rgb-surface-sidebar': '247 247 248', // matching surface-primary-alt
+  'rgb-surface-search': '243 250 246', // #F3FAF6 (brand panel, matching surface-secondary)
+  'rgb-surface-sidebar': '243 250 246', // #F3FAF6 (brand panel, matching surface-primary-alt)
   'rgb-surface-disabled': '236 236 236', // #ececec (gray-100)
   'rgb-text-disabled': '153 150 150', // #999696 (gray-400)
-  'rgb-border-disabled': '227 227 227', // #e3e3e3 (gray-200)
+  'rgb-border-disabled': '220 234 227', // #DCEAE3 (brand border)
 
   // Status colors
-  'rgb-status-success': '4 120 87', // #047857 (green-700)
+  'rgb-status-success': '18 183 106', // #12B76A (brand primary green)
   'rgb-status-success-subtle': '236 253 245', // #ecfdf5 (green-50)
   'rgb-status-success-border': '110 231 183', // #6ee7b7 (green-300)
   'rgb-status-success-strong': '2 133 94', // #02855e

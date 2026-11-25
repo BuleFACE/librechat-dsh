@@ -138,7 +138,7 @@ export default function McpPage() {
                   type="button"
                   disabled={pendingMain === token.tokenId || revokeMain.isLoading}
                   onClick={() => onRevokeMain(token.tokenId)}
-                  className="text-text-destructive hover:bg-rose-500/10 rounded-md px-2 py-1 text-xs font-medium disabled:opacity-50"
+                  className="text-text-destructive hover:bg-status-error-subtle rounded-md px-2 py-1 text-xs font-medium disabled:opacity-50"
                 >
                   {pendingMain === token.tokenId ? '吊销中…' : '吊销'}
                 </button>
@@ -173,7 +173,7 @@ export default function McpPage() {
                   type="button"
                   disabled={pendingDerived === token.tokenId || revokeDerived.isLoading}
                   onClick={() => onRevokeDerived(token.tokenId)}
-                  className="text-text-destructive hover:bg-rose-500/10 rounded-md px-2 py-1 text-xs font-medium disabled:opacity-50"
+                  className="text-text-destructive hover:bg-status-error-subtle rounded-md px-2 py-1 text-xs font-medium disabled:opacity-50"
                 >
                   {pendingDerived === token.tokenId ? '吊销中…' : '吊销'}
                 </button>

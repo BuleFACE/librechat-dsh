@@ -32,9 +32,9 @@ function ProbeDot({ probe }: { probe?: RuntimeProbe }) {
     return <span className="bg-surface-tertiary size-1.5 rounded-full" aria-hidden="true" />;
   }
   const tone = probe.up
-    ? 'bg-green-500'
+    ? 'bg-status-success'
     : probe.configured
-      ? 'bg-red-500'
+      ? 'bg-status-error'
       : 'bg-surface-tertiary';
   return (
     <span
@@ -172,7 +172,7 @@ export default function RuntimeModeBar() {
       ) : null}
 
       {selectedUnreachable ? (
-        <div className="text-red-500 text-xs" role="alert">
+        <div className="text-status-error text-xs" role="alert">
           当前形态不可达：{selectedProbe?.reason || '上游无响应'}，消息可能发送失败，请切换到其他形态。
         </div>
       ) : null}

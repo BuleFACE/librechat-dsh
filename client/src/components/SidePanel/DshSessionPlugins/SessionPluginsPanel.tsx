@@ -187,7 +187,7 @@ export default function SessionPluginsPanel() {
                   onClick={() => onToggle(row.pluginId, row.enabled)}
                   className={`rounded-md px-2 py-1 text-xs font-medium disabled:opacity-50 ${
                     row.enabled
-                      ? 'text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400'
+                      ? 'text-status-success hover:bg-status-success-subtle'
                       : 'text-text-secondary hover:bg-surface-tertiary'
                   }`}
                 >

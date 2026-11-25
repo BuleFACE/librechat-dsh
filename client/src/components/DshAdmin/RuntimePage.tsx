@@ -138,7 +138,7 @@ export default function RuntimePage() {
                 type="button"
                 disabled={pendingId === row.sessionId || releaseMutation.isLoading}
                 onClick={() => onRelease(row)}
-                className="text-text-destructive hover:bg-rose-500/10 rounded-md px-2 py-1 text-xs font-medium disabled:opacity-50"
+                className="text-text-destructive hover:bg-status-error-subtle rounded-md px-2 py-1 text-xs font-medium disabled:opacity-50"
               >
                 {pendingId === row.sessionId ? '回收中…' : '强制回收'}
               </button>,

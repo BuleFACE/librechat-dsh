@@ -167,9 +167,9 @@ export default function AuditPage() {
               truncate(event.resourceId, 32),
               event.sessionId ? <span className="font-mono text-xs">{event.sessionId}</span> : '—',
               event.status === 'success' ? (
-                <span className="text-emerald-600 text-xs">成功</span>
+                <span className="text-status-success text-xs">成功</span>
               ) : (
-                <span className="text-rose-600 text-xs">{event.status || '未知'}</span>
+                <span className="text-status-error text-xs">{event.status || '未知'}</span>
               ),
               event.latencyMs ?? '—',
               <JsonCell value={event.payload} />,

@@ -24,10 +24,10 @@ export function truncate(value: string | undefined | null, max = 80): string {
 
 export function Badge({ tone, children }: { tone: 'green' | 'red' | 'gray' | 'amber'; children: ReactNode }) {
   const toneClass = {
-    green: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-    red: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
+    green: 'border-status-success-border bg-status-success-subtle text-status-success',
+    red: 'border-status-error-border bg-status-error-subtle text-status-error',
     gray: 'bg-surface-tertiary text-text-secondary',
-    amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    amber: 'border-status-warning-border bg-status-warning-subtle text-status-warning',
   }[tone];
   return (
     <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ${toneClass}`}>
