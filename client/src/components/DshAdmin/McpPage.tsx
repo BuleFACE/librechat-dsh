@@ -73,7 +73,7 @@ export default function McpPage() {
                 [
                   <button
                     type="button"
-                    className="text-accent-primary font-mono text-xs hover:underline"
+                    className="text-text-primary font-mono text-xs hover:underline"
                     onClick={() => toggle(record.sessionId)}
                   >
                     {record.sessionId}
