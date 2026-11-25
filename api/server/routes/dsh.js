@@ -494,9 +494,25 @@ async function upstreamGetJson(url, headers) {
       payload = { raw: text };
     }
     return { status: upstream.status, payload };
+  } catch (error) {
+    // 网络不可达 / 超时：按既有中文错误口径返回 503，避免冒泡成全局 500 英文通用错误。
+    const message =
+      error && error.name === 'AbortError'
+        ? '归档暂不可用：平台上游响应超时'
+        : `归档暂不可用：平台上游网络不可达（${String(error && error.message || error)}）`;
+    return { status: 503, payload: { error: { code: 'ARCHIVE_UNAVAILABLE', message } } };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** 上游错误体里的中文 message 透传；缺省回退调用方给的默认文案。 */
+function upstreamErrorMessage(status, payload, fallback) {
+  const detail =
+    payload && payload.error && typeof payload.error.message === 'string'
+      ? payload.error.message
+      : '';
+  return detail || fallback;
 }
 
 /** 上游错误 → 门户中文错误映射。 */
@@ -586,7 +602,11 @@ async function resolveWorkspaceSession(req, res, { conversationId, sessionId }) 
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: '无权访问该会话产物' } }) && null;
     }
     if (mapped.status >= 400) {
-      return res.status(502).json({ error: { code: 'UPSTREAM_ERROR', message: `会话映射查询失败（HTTP ${mapped.status}）` } }) && null;
+      const fallback = `会话映射查询失败（HTTP ${mapped.status}）`;
+      const message = upstreamErrorMessage(mapped.status, mapped.payload, fallback);
+      const code = mapped.status >= 500 ? 'ARCHIVE_UNAVAILABLE' : 'UPSTREAM_ERROR';
+      const status = mapped.status >= 500 ? 503 : 502;
+      return res.status(status).json({ error: { code, message } }) && null;
     }
     const mappedSid = typeof mapped.payload.sessionId === 'string' ? mapped.payload.sessionId : '';
     if (!mappedSid) {
@@ -611,7 +631,11 @@ async function resolveWorkspaceSession(req, res, { conversationId, sessionId }) 
     return res.status(403).json({ error: { code: 'FORBIDDEN', message: '无权访问该会话产物' } }) && null;
   }
   if (mine.status >= 400) {
-    return res.status(502).json({ error: { code: 'UPSTREAM_ERROR', message: `会话归属查询失败（HTTP ${mine.status}）` } }) && null;
+    const fallback = `会话归属查询失败（HTTP ${mine.status}）`;
+    const message = upstreamErrorMessage(mine.status, mine.payload, fallback);
+    const code = mine.status >= 500 ? 'ARCHIVE_UNAVAILABLE' : 'UPSTREAM_ERROR';
+    const status = mine.status >= 500 ? 503 : 502;
+    return res.status(status).json({ error: { code, message } }) && null;
   }
   const mineList = Array.isArray(mine.payload.sessions) ? mine.payload.sessions : [];
   const owned = mineList.some((item) => item && item.sessionId === sid);
@@ -653,7 +677,8 @@ router.get('/workspace/artifacts', async (req, res) => {
   );
   if (list.status >= 400) {
     const err = upstreamWorkspaceError(list.status);
-    return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    const message = upstreamErrorMessage(list.status, list.payload, err.message);
+    return res.status(err.status).json({ error: { code: err.code, message } });
   }
   const artifacts = unwrapArtifacts(list.payload).map(sanitizeArtifactMeta).filter(Boolean);
   res.json({ artifacts });
@@ -726,7 +751,8 @@ router.get('/workspace/zip', async (req, res) => {
   );
   if (list.status >= 400) {
     const err = upstreamWorkspaceError(list.status);
-    return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    const message = upstreamErrorMessage(list.status, list.payload, err.message);
+    return res.status(err.status).json({ error: { code: err.code, message } });
   }
 
   const metas = unwrapArtifacts(list.payload).filter(
