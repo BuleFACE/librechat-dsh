@@ -236,21 +236,42 @@ export function useDeploymentThemeOverride(ready: boolean, theme: DeploymentThem
  */
 function PreferencesThemeSync({ enabled }: { enabled: boolean }) {
   const { theme } = useTheme();
-  const mutation = useDshPreferencesMutation();
+  const { mutate } = useDshPreferencesMutation();
   const seededRef = useRef(false);
+  /** 上次成功提交（或本次已发出）的主题模式；effect 据此做幂等跳过，避免重复 PUT 闭环。 */
+  const lastSentRef = useRef<DshThemeMode | null>(null);
+  /** mutate 引用稳定化：useMutation 每次渲染返回新结果对象，整体入依赖会让 effect 每渲染必跑。 */
+  const mutateRef = useRef(mutate);
+  mutateRef.current = mutate;
 
   useEffect(() => {
     if (!enabled) {
       return;
     }
+    // 首帧 seed 出来的服务端值不写回。
     if (!seededRef.current) {
       seededRef.current = true;
       return;
     }
-    if (theme) {
-      mutation.mutate(theme as DshThemeMode);
+    if (!theme) {
+      return;
     }
-  }, [theme, enabled, mutation]);
+    const mode = theme as DshThemeMode;
+    // 幂等：与上次已发出/成功提交的模式一致则跳过，不重复 PUT。
+    if (mode === lastSentRef.current) {
+      return;
+    }
+    lastSentRef.current = mode;
+    mutateRef.current(mode, {
+      onSuccess: (data) => {
+        lastSentRef.current = data?.themeMode ?? mode;
+      },
+      onError: () => {
+        // 失败只记一次日志、保持本地主题；不自动重试，也不清空幂等记录以免再次进入发送环。
+        console.warn('[PreferencesThemeSync] 主题偏好保存失败，保持本地主题，未自动重试');
+      },
+    });
+  }, [theme, enabled]);
 
   return null;
 }
