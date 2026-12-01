@@ -128,3 +128,17 @@ describe('dshChat.resolveChatConfig（fail-closed 配置解析）', () => {
     expect(typeof dshChat.resolveChatConfig).toBe('function');
   });
 });
+
+describe('24 批 3-1 · rebuildHistory 用户气泡（TEXT_MESSAGE_START role=user 带 text）', () => {
+  it('user 角色 START 携带全文时重建用户消息', () => {
+    const events = [
+      { type: 'TEXT_MESSAGE_START', messageId: 'u-1', role: 'user', text: '你好' },
+      { type: 'TEXT_MESSAGE_START', messageId: 'a-1', role: 'assistant' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'a-1', delta: '嗨' },
+      { type: 'TEXT_MESSAGE_END', messageId: 'a-1' },
+    ];
+    const out = rebuildHistory(events);
+    expect(out[0]).toMatchObject({ role: 'user', text: '你好' });
+    expect(out[1]).toMatchObject({ role: 'assistant', text: '嗨' });
+  });
+});

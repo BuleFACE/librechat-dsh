@@ -74,6 +74,18 @@ async function proxyUpstream(req, res, upstreamPath, options = {}) {
 
 const requireAdminAccess = requireCapability(SystemCapabilities.ACCESS_ADMIN);
 
+/* 24 批 3-2：浏览器直开产品级处理——未持凭据的 HTML 导航请求重定向到登录页（带 redirect 回跳），
+ * 不再裸回 401 JSON；API/SSE 等非 HTML 请求仍走 requireJwtAuth 原样 401（接口契约不变）。 */
+router.use((req, res, next) => {
+  const hasAuth =
+    Boolean(req.headers.authorization && /^Bearer .+/.test(String(req.headers.authorization))) ||
+    Boolean(req.cookies && req.cookies.token);
+  if (!hasAuth && req.method === 'GET' && req.accepts('html') === 'html') {
+    return res.redirect(`/login?redirect=${encodeURIComponent(req.originalUrl)}`);
+  }
+  return next();
+});
+
 router.use(requireJwtAuth, requireAdminAccess);
 
 /* 页面一：会话与暖池实时 */

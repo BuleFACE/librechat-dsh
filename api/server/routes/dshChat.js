@@ -82,7 +82,7 @@ function rebuildHistory(aguiEvents) {
   for (const raw of Array.isArray(aguiEvents) ? aguiEvents : []) {
     if (!raw || typeof raw !== 'object') continue;
     if (raw.type === 'TEXT_MESSAGE_START') {
-      const msg = { messageId: String(raw.messageId || ''), role: String(raw.role || 'assistant'), text: '' };
+      const msg = { messageId: String(raw.messageId || ''), role: String(raw.role || 'assistant'), text: typeof raw.text === 'string' ? raw.text : '' };
       byId.set(msg.messageId, msg);
       messages.push(msg);
     } else if (raw.type === 'TEXT_MESSAGE_CONTENT') {
