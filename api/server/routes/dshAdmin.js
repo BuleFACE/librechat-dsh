@@ -99,4 +99,102 @@ router.post('/mcp/tokens/derived/:tokenId/revoke', (req, res) =>
   proxyUpstream(req, res, `/admin/mcp/tokens/derived/${encodeURIComponent(req.params.tokenId)}/revoke`, { method: 'POST' }),
 );
 
+/* ===== B-lite（序8 授权二开）：C7 AG-UI 事件在门户同源展示 =====
+ * 设计约束：
+ * - 仍受上方 router.use(requireJwtAuth, requireAdminAccess) 的 ADMIN 守卫（服务端强制）；
+ * - C7 内部令牌 x-internal-token 只在本服务端注入，绝不下发浏览器（与 admin token 两套凭据分离）；
+ * - 浏览器仅用同源 JWT cookie 经 EventSource 连本门户代理，不直连 platform-core；
+ * - 不新增 npm 依赖：出站用 Node 全局 fetch + Web ReadableStream 管道，不缓冲。
+ * 环境变量：DSH_C7_INTERNAL_TOKEN（与 platform-core c7.internalToken 同值；未配置则 fail-closed 503）。
+ */
+function c7Config() {
+  const baseUrl = (process.env.DSH_PLATFORM_BASEURL || '').trim().replace(/\/+$/, '');
+  const c7Token = (process.env.DSH_C7_INTERNAL_TOKEN || '').trim();
+  return { baseUrl, c7Token };
+}
+
+/* B-lite①：SSE 流式代理 → platform-core C7 /v1/sessions/:id/agui/stream */
+async function proxyAguiStream(req, res) {
+  const { baseUrl, c7Token } = c7Config();
+  if (!baseUrl || !c7Token) {
+    return res.status(503).json({ error: { code: 'CONFIG_MISSING', message: 'C7 地址或内部令牌未配置（DSH_PLATFORM_BASEURL / DSH_C7_INTERNAL_TOKEN）' } });
+  }
+  const sid = encodeURIComponent(req.params.sessionId);
+  const upstreamUrl = `${baseUrl}/v1/sessions/${sid}/agui/stream`;
+  let upstream;
+  try {
+    upstream = await fetch(upstreamUrl, { method: 'GET', headers: { accept: 'text/event-stream', 'x-internal-token': c7Token } });
+  } catch (error) {
+    return res.status(502).json({ error: { code: 'UPSTREAM_ERROR', message: `C7 上游不可达：${String((error && error.message) || error)}` } });
+  }
+  if (!upstream.ok || !upstream.body) {
+    const detail = await upstream.text().catch(() => '');
+    return res.status(upstream.status || 502).json({ error: { code: 'UPSTREAM_STATUS', message: 'C7 上游返回非 2xx 或无响应体', detail: detail.slice(0, 300) } });
+  }
+  res.status(200);
+  res.setHeader('content-type', 'text/event-stream; charset=utf-8');
+  res.setHeader('cache-control', 'no-cache, no-transform');
+  res.setHeader('connection', 'keep-alive');
+  res.setHeader('x-accel-buffering', 'no');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+  let closed = false;
+  req.on('close', () => { closed = true; reader.cancel().catch(() => {}); });
+  (async () => {
+    try {
+      while (!closed) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(decoder.decode(value, { stream: true }));
+      }
+    } catch {
+      /* 客户端断开或上游中断：忽略 */
+    } finally {
+      if (!closed) res.end();
+    }
+  })();
+}
+
+/* B-lite②：门户同源轻量 HTML 事件查看页（ADMIN 守卫；事件用 textContent 渲染，防 XSS） */
+function renderEventViewer(sessionId) {
+  const sid = String(sessionId || '').replace(/[<>&"'`/\\]/g, '').slice(0, 128);
+  return `<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSH Agent · 事件查看 ${sid}</title>
+<style>body{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:16px;background:#0b0f14;color:#d6e2f0}
+h1{font-size:16px;margin:0 0 8px}#st{color:#e3b341}.ev{border-bottom:1px solid #21303f;padding:4px 0;white-space:pre-wrap;word-break:break-all}
+.t{color:#58a6ff}.meta{color:#8b98a5;margin-bottom:12px}</style></head>
+<body><h1>DSH Agent · 会话事件查看（B-lite）</h1>
+<div class="meta">sessionId: <b>${sid}</b> · 状态 <span id="st">连接中…</span></div>
+<div id="log"></div>
+<script>
+(function(){
+  var sid = "${sid}";
+  var log = document.getElementById('log');
+  var st = document.getElementById('st');
+  var es = new EventSource('/api/dsh-admin/sessions/' + encodeURIComponent(sid) + '/agui/stream');
+  es.onopen = function(){ st.textContent = '已连接（SSE 实时）'; st.style.color = '#7ee787'; };
+  es.onerror = function(){ st.textContent = '连接错误 / 已关闭'; st.style.color = '#ff7b72'; };
+  es.onmessage = function(e){
+    var row = document.createElement('div'); row.className = 'ev';
+    var txt = e.data;
+    try { var o = JSON.parse(e.data); txt = (o.type || '?') + '  ' + JSON.stringify(o); } catch (_){}
+    var ts = document.createElement('span'); ts.className = 't';
+    ts.textContent = new Date().toISOString().slice(11, 23) + ' ';
+    row.appendChild(ts);
+    row.appendChild(document.createTextNode(txt));
+    log.insertBefore(row, log.firstChild);
+  };
+})();
+</script></body></html>`;
+}
+
+router.get('/sessions/:sessionId/agui/stream', proxyAguiStream);
+router.get('/sessions/:sessionId/agui/view', (req, res) => {
+  res.setHeader('content-type', 'text/html; charset=utf-8');
+  res.setHeader('cache-control', 'no-store');
+  res.status(200).send(renderEventViewer(req.params.sessionId));
+});
+
 module.exports = router;
