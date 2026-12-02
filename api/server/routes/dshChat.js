@@ -172,6 +172,8 @@ form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #21303f;backgro
         var cj=await c.json();
         if(!c.ok||!cj.sessionId){ setStatus('创建会话失败 HTTP '+c.status+'：'+JSON.stringify(cj).slice(0,200),'#ff7b72'); return false; }
         sid=cj.sessionId; sidEl.textContent=sid;
+        /* 25 批历史修复：新会话 sid 写回地址栏，刷新后按 ?sid= 拉取 C7 历史，气泡不丢 */
+        try{ history.replaceState(null,'',location.pathname+'?sid='+encodeURIComponent(sid)); }catch(e){}
       }catch(e){ setStatus('创建会话异常：'+e,'#ff7b72'); return false; }
     }
     setStatus('就绪，可发送消息','#7ee787'); send.disabled=false; return true;
@@ -341,5 +343,6 @@ router.get('/sessions/:sessionId/history', async (req, res) => {
 router.resolveChatConfig = resolveChatConfig;
 router.createNdjsonToSseSplitter = createNdjsonToSseSplitter;
 router.rebuildHistory = rebuildHistory;
+router.renderChatPage = renderChatPage;
 
 module.exports = router;

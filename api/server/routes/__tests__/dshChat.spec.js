@@ -142,3 +142,11 @@ describe('24 批 3-1 · rebuildHistory 用户气泡（TEXT_MESSAGE_START role=us
     expect(out[1]).toMatchObject({ role: 'assistant', text: '嗨' });
   });
 });
+
+describe('25 批 · 对话页 sid 写回（刷新后历史不丢）', () => {
+  it('页面在新建会话后把 sid 写入地址栏，刷新可按 ?sid= 重建历史', () => {
+    const html = dshChat.renderChatPage();
+    expect(html).toContain("history.replaceState(null,'',location.pathname+'?sid='");
+    expect(html).toContain("new URLSearchParams(location.search).get('sid')");
+  });
+});
