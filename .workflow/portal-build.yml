@@ -1,0 +1,32 @@
+# 25 批 · portal 镜像云构建（嵌套仓 librechat-dsh 独立流水线 · 拍板 A 落地）
+# 形态对齐主仓 24 批 v12 实测全绿口径：build@docker v2 字段（certificate/tag/dockerfile/isCache）＋push 精确触发＋阶段 auto。
+# 凭证：certificate 为组织方 Gitee 账号级 Docker 仓库凭证 aliyun-harbor 的 ID（与主仓同源）；若首跑报 credential not found，
+#   系凭证单仓作用域 → 组织方在凭证页确认作用域或于本仓重建同内容凭证后替换 ID（凭据只存 Gitee 凭证库，yml 零凭据）。
+# 镜像地址：{CERTIFICATION server}/{tag} → crpi-93ikroyfx4jxaoyi.cn-beijing.personal.cr.aliyuncs.com/dsh-agent/portal:v<构建号>。
+# 基础镜像：DaoCloud 公共镜像为受控窗口过渡（25-2 验证 ACR 自存基础镜像拉取鉴权后与主仓同步回落）。
+# ENV_CLEAN 断言烤进 portal-cloud.Dockerfile 构建期；首跑后按主仓 runbook「首跑后密码泄漏核验」检查构建日志。
+version: '1.0'
+name: portal-image-build
+displayName: portal 镜像云构建（嵌套仓独立流水线 · certificate 凭证引用 · ACR）
+triggers:
+  push:
+    branches:
+      precise:
+        - main
+stages:
+  - name: stage-build-portal
+    displayName: 构建并推送 portal 镜像
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: build@docker
+        name: build_portal
+        displayName: portal 镜像
+        certificate: '15928837725'
+        tag: dsh-agent/portal:v${GITEE_PIPELINE_BUILD_NUMBER}
+        dockerfile: ./portal-cloud.Dockerfile
+        isCache: false
+        notify: []
+        strategy:
+          retry: '0'
