@@ -13,6 +13,8 @@ triggers:
     branches:
       precise:
         - main
+      prefix:
+        - feat/   # 25 批常态 A：与主仓同口径；Gitee 对 main 以外分支识别同 yml 无差异则生效，有差异以 precise main 兜底
 stages:
   - name: stage-build-portal
     displayName: 构建并推送 portal 镜像
