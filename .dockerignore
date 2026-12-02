@@ -10,6 +10,8 @@
 data-node
 meili_data*
 librechat*
+# 25 批云构修复：librechat.yaml 已入库且镜像需要（COPY 进 /app），仅排除示例文件
+!librechat.yaml
 Dockerfile*
 docs
 
