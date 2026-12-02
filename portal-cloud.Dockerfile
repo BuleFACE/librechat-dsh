@@ -1,8 +1,9 @@
+# 25 批 2-3：基础镜像切 ACR 自存 base-node（与主仓同步，DaoCloud 退役）。
 # 25 批 · portal（LibreChat api + 已构建 client）云构建镜像 · 嵌套仓根上下文适配版
 # 与主仓 deploy/docker/portal.Dockerfile 的唯一差异：构建上下文由「主仓根」变为「嵌套仓根」，
 #   故 `COPY packages/portal/librechat/ ./` 改为 `COPY . ./`；其余历轮修复逐条保留。
 # 上下文洁净依赖嵌套仓既有 .dockerignore（已含 **/node_modules、**/.git 等）；云端 checkout 无本地产物。
-FROM docker.m.daocloud.io/library/node:24-bookworm-slim AS build
+FROM crpi-93ikroyfx4jxaoyi.cn-beijing.personal.cr.aliyuncs.com/dsh-agent/base-node:24-bookworm-slim AS build
 WORKDIR /repo
 # 嵌套仓根即 librechat 源码根：整树 COPY 后 npm ci（workspaces 要求全部 package.json 在场）
 COPY . ./
@@ -13,7 +14,7 @@ RUN npm run build:packages \
  && npm run build:client \
  && npm prune --omit=dev --no-audit --no-fund
 
-FROM docker.m.daocloud.io/library/node:24-bookworm-slim AS runtime
+FROM crpi-93ikroyfx4jxaoyi.cn-beijing.personal.cr.aliyuncs.com/dsh-agent/base-node:24-bookworm-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 # COPY --from 源路径以阶段根解析 → 绝对路径 /repo/...
