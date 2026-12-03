@@ -1,0 +1,13 @@
+# B27-I09 基线类型检查原始输出（evidence 补件）
+# 命令原文: node ../scripts/typecheck.mts（cwd=client/；仓内等价 pnpm -C client exec tsc --noEmit；bun 不可用，脚本回退 tsc）
+# 执行目录: D:\DoubaoRepo\wt-b27-I09\client
+# 工具版本: node v22.23.2 / pnpm 9.15.9
+# 基线 sha: 5721d3c6e（batch/27）；方式: 在现有 worktree 内 `git checkout 5721d3c6e -- client/src/components/DshAdmin/RuntimePage.tsx` 临时还原基线单文件后运行，跑完 `git checkout HEAD -- client/src/components/DshAdmin/RuntimePage.tsx` 恢复；未切分支、未新建 worktree、未改动 data-provider/shared.tsx/package.json
+
+typecheck: `bun check` is unavailable, falling back to tsc; install Bun 1.4.4 for faster checks
+src/components/SidePanel/Agents/Tools/ItemDialog/sections/McpSection.tsx(264,28): error TS2698: Spread types may only be created from object types.
+src/hooks/Input/useAskAnswerMode.ts(448,15): error TS18048: 'currentScope.formContext' is possibly 'undefined'.
+src/hooks/Input/useAskAnswerMode.ts(450,15): error TS18048: 'currentScope.formContext' is possibly 'undefined'.
+src/lib/rum/exporter.spec.ts(51,16): error TS2571: Object is of type 'unknown'.
+src/lib/rum/exporter.spec.ts(110,16): error TS2571: Object is of type 'unknown'.
+EXIT_CODE=2
