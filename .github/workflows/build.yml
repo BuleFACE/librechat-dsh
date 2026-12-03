@@ -1,5 +1,6 @@
 # 26 批 · portal 镜像云构建（GitHub Actions 云端 runner，替代退役的 Gitee Go .workflow/portal-build.yml）
-# 触发：push 到 main 或 feat/**；tag v<github.run_number>
+# 触发：push 到 main 或 feat/**；workflow_dispatch 手动触发。
+# 发布策略（B27-I13）：仅 main 分支构建后推送 ACR；feat/** 及其他 ref 只构建核验、不推送。
 # 镜像：<ACR_REGISTRY>/dsh-agent/portal:v<run_number>
 # Dockerfile：portal-cloud.Dockerfile（本仓根上下文；与主仓 deploy/docker/portal.Dockerfile 同源，仅 COPY 路径适配嵌套仓根）
 # 凭据：ACR_REGISTRY / ACR_USERNAME / ACR_PASSWORD 存于仓库 Actions secrets，本文件零硬编码。
@@ -39,5 +40,5 @@ jobs:
         with:
           context: .
           file: portal-cloud.Dockerfile
-          push: true
+          push: ${{ github.ref == 'refs/heads/main' }}
           tags: ${{ secrets.ACR_REGISTRY }}/${{ env.ACR_NAMESPACE }}/portal:v${{ github.run_number }}
