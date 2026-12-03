@@ -5,8 +5,39 @@ import {
   useDshReleaseSessionMutation,
   type LocalHandleView,
   type RuntimeSession,
+  type RuntimeSnapshot,
 } from '~/data-provider';
 import { Badge, Card, DataTable, JsonCell, StateBlock, formatDateTime, truncate } from './shared';
+
+/**
+ * B27-I08 后端契约的附加发布信息（imageTags / builds）。
+ * data-provider 在本 issue 白名单外，`RuntimeSnapshot` 尚未收录这两个字段；
+ * 故在页面内做窄类型断言读取，不改动 `~/data-provider` 类型层（取舍说明见 PR 描述）。
+ */
+interface ReleaseImageTags {
+  'platform-core': string | null;
+  'engine-bridge': string | null;
+  portal: string | null;
+}
+
+interface ReleaseBuilds {
+  gitSha: string;
+}
+
+interface ReleaseInfo {
+  imageTags: ReleaseImageTags | null;
+  builds: ReleaseBuilds | null;
+  /** 可选：快照上次同步时间（ISO 字符串）；上游未下发时展示“—”。 */
+  updatedAt?: string | null;
+}
+
+type RuntimeReleaseView = RuntimeSnapshot & ReleaseInfo;
+
+const RELEASE_COMPONENTS: Array<{ key: keyof ReleaseImageTags; label: string }> = [
+  { key: 'platform-core', label: '平台核心 platform-core' },
+  { key: 'engine-bridge', label: '引擎桥 engine-bridge' },
+  { key: 'portal', label: '门户 portal' },
+];
 
 interface JoinedSession {
   sessionId: string;
@@ -32,6 +63,29 @@ function StatTile({ label, value, tone }: { label: string; value: string | numbe
   );
 }
 
+/** 版本信息瓦片：取不到值时红字 + 红 Badge 展示“未知”，不抛错、不白屏。 */
+function VersionTile({
+  label,
+  value,
+  missing,
+  title,
+}: {
+  label: string;
+  value: string;
+  missing: boolean;
+  title?: string;
+}) {
+  return (
+    <div className="bg-surface-primary border-border-control rounded-lg border px-3 py-2.5">
+      <div className="text-text-secondary text-xs">{label}</div>
+      <div className="mt-1 flex items-center gap-2 text-lg font-semibold" title={title}>
+        <span className={missing ? 'text-text-destructive' : 'text-text-primary'}>{value}</span>
+        {missing ? <Badge tone="red">未知</Badge> : null}
+      </div>
+    </div>
+  );
+}
+
 export default function RuntimePage() {
   const { data, isLoading, error } = useDshRuntimeStatus();
   const releaseMutation = useDshReleaseSessionMutation();
@@ -40,6 +94,29 @@ export default function RuntimePage() {
 
   const scheduler = data?.scheduler;
   const pool = scheduler?.pool;
+
+  // 窄断言读取 B27-I08 附加字段；data-provider 类型层未收录，页面内兜底为 null/未知。
+  const release = data as RuntimeReleaseView | undefined;
+  const imageTags = release?.imageTags ?? null;
+  const builds = release?.builds ?? null;
+  const gitSha = builds?.gitSha?.trim() || null;
+  const gitShaShort = gitSha ? gitSha.slice(0, 7) : null;
+  const tagEntries = RELEASE_COMPONENTS.map(({ key, label }) => ({
+    key,
+    label,
+    tag: imageTags?.[key]?.trim() || null,
+  }));
+  const tagsMissing = tagEntries.some((entry) => !entry.tag);
+  const shaMissing = !gitSha;
+  const releaseUnavailable = imageTags === null && builds === null;
+  let releaseWarning: string | null = null;
+  if (releaseUnavailable) {
+    releaseWarning =
+      '版本信息不可用：接口未返回 imageTags / builds（上游读取失败已在后端降级为 null）。';
+  } else if (tagsMissing || shaMissing) {
+    releaseWarning =
+      '部分版本信息缺失：标红项为“未知”，请核对发布清单或 Deployment 镜像与构建环境变量。';
+  }
 
   const joined: JoinedSession[] = (() => {
     const map = new Map<string, JoinedSession>();
@@ -100,6 +177,38 @@ export default function RuntimePage() {
   return (
     <StateBlock loading={isLoading} error={error} empty={false}>
       <div className="flex flex-col gap-4 p-4">
+        <Card
+          title="运行时版本"
+          description="三组件当前镜像 tag 与构建号（B27-I08 发布信息汇总）；字段取不到时显示“未知”，不影响其余台账"
+        >
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {tagEntries.map((entry) => (
+              <VersionTile
+                key={entry.key}
+                label={entry.label}
+                value={entry.tag ?? '未知'}
+                missing={!entry.tag}
+                title={entry.tag ?? undefined}
+              />
+            ))}
+            <VersionTile
+              label="构建号 gitSha"
+              value={gitShaShort ?? '未知'}
+              missing={shaMissing}
+              title={gitSha ?? undefined}
+            />
+            <div className="bg-surface-primary border-border-control rounded-lg border px-3 py-2.5">
+              <div className="text-text-secondary text-xs">上次同步时间</div>
+              <div className="text-text-primary mt-1 text-lg font-semibold">
+                {formatDateTime(release?.updatedAt)}
+              </div>
+            </div>
+          </div>
+          {releaseWarning ? (
+            <p className="text-text-destructive mt-3 text-xs">{releaseWarning}</p>
+          ) : null}
+        </Card>
+
         <Card title="容量概览" description="来自调度器实时状态（ready/active/busy/queued）；static 解析未接调度器时以下方降级说明为准">
           {scheduler && !scheduler.configured ? (
             <div className="text-text-secondary text-sm">{scheduler.degradedReason ?? '未配置调度器'}</div>
