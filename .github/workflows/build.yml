@@ -2,6 +2,16 @@
 # 触发：push 到 main 或 feat/**；workflow_dispatch 手动触发。
 # 发布策略（B27-I13）：仅 main 分支构建后推送 ACR；feat/** 及其他 ref 只构建核验、不推送。
 # 镜像：<ACR_REGISTRY>/dsh-agent/portal:v<run_number>
+#
+# B33-W0-B（2026-12-09）补 ARM64：
+#   - main 分支产出**多架构索引** linux/amd64 + linux/arm64；非 main（feat/** 或 dispatch 在特性分支）
+#     仍只出 linux/amd64，避免 PR 阶段白跑一遍 QEMU。
+#   - buildx / QEMU 由 setup-buildx-action / setup-qemu-action 提供，不再依赖 runner 自带默认 builder。
+#   - provenance:false / sbom:false 是硬要求：ACR 个人版对 buildx 默认证明附件（空描述符）不友好，
+#     不清掉的话索引里会多出一条 platform=unknown/unknown 的 attestation 清单——v1~v6 每个 tag 都带
+#     这一条（带 vnd.docker.reference.type 注解，不是可运行镜像）。v7 索引应恰好两条。
+#   - timeout 30 → 120 分钟：arm64 段走 QEMU 模拟，npm ci + vite build 比 amd64 原生慢 4~6 倍。
+#
 # Dockerfile：portal-cloud.Dockerfile（本仓根上下文；与主仓 deploy/docker/portal.Dockerfile 同源，仅 COPY 路径适配嵌套仓根）
 # 凭据：ACR_REGISTRY / ACR_USERNAME / ACR_PASSWORD 存于仓库 Actions secrets，本文件零硬编码。
 name: portal-image-build
@@ -23,10 +33,18 @@ jobs:
   build:
     name: build-portal
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Login to ACR
         uses: docker/login-action@v3
@@ -40,5 +58,31 @@ jobs:
         with:
           context: .
           file: portal-cloud.Dockerfile
+          platforms: ${{ github.ref == 'refs/heads/main' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           push: ${{ github.ref == 'refs/heads/main' }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           tags: ${{ secrets.ACR_REGISTRY }}/${{ env.ACR_NAMESPACE }}/portal:v${{ github.run_number }}
+
+      - name: Verify index platforms (main only)
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMG="${{ secrets.ACR_REGISTRY }}/${{ env.ACR_NAMESPACE }}/portal:v${{ github.run_number }}"
+          echo "== manifest index =="
+          docker buildx imagetools inspect "$IMG" | tee /tmp/index.txt
+          echo "== platforms =="
+          awk '/^[[:space:]]*Platform:/{print $2}' /tmp/index.txt | sort -u | tee /tmp/plats.txt
+          for want in linux/amd64 linux/arm64; do
+            grep -qx "$want" /tmp/plats.txt || { echo "MISSING $want"; exit 1; }
+          done
+          n=$(wc -l < /tmp/plats.txt)
+          echo "platform_count=$n"
+          if [ "$n" -ne 2 ]; then
+            echo "EXPECT exactly 2 platforms, got $n (buildx attestation leaked into index?)"
+            exit 1
+          fi
+          echo "OK dual-arch index: $(tr '\n' ' ' < /tmp/plats.txt)"
