@@ -10,7 +10,7 @@
 #   - provenance:false / sbom:false 是硬要求：ACR 个人版对 buildx 默认证明附件（空描述符）不友好，
 #     不清掉的话索引里会多出一条 platform=unknown/unknown 的 attestation 清单——v1~v6 每个 tag 都带
 #     这一条（带 vnd.docker.reference.type 注解，不是可运行镜像）。v7 索引应恰好两条。
-#   - timeout 30 → 120 分钟：arm64 段走 QEMU 模拟，npm ci + vite build 比 amd64 原生慢 4~6 倍。
+#   - timeout 30 → 300 分钟（run 7 实测：QEMU arm64 段 128.6 分钟仍未收尾被 120 分钟截断，见回执）。
 #
 # Dockerfile：portal-cloud.Dockerfile（本仓根上下文；与主仓 deploy/docker/portal.Dockerfile 同源，仅 COPY 路径适配嵌套仓根）
 # 凭据：ACR_REGISTRY / ACR_USERNAME / ACR_PASSWORD 存于仓库 Actions secrets，本文件零硬编码。
@@ -33,7 +33,7 @@ jobs:
   build:
     name: build-portal
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - name: Checkout
         uses: actions/checkout@v5
