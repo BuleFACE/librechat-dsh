@@ -1,5 +1,12 @@
 # LibreChat contributor and agent guidance
 
+## 冻结规则（2026-12-17 起，优先于下列上游通用指引）
+
+- 本仓是**存量会话门户**，已冻结：只允许薄代理路由，**不加新页面**；新页面只进 `dsh-console`；远期退役。
+- 上游 fork 隔离：自有代码只落在 `api/server/routes/dsh*.js`、`client/src/components/DshAdmin` 等二开文件；其余文件保持上游，不顺手改造。
+- 上游 workflow 已停用，仅 `build.yml` 保留；不在本仓新增发布 / 部署流水线。
+- 除薄代理接线与缺陷修复外，不做功能扩展；需要新能力时另起落点（`dsh-console` / 平台仓），不在本仓堆页面。
+
 `AGENTS.md` is the repository's contributor guidance. Backend code lives in `packages/api`
 (TypeScript) and `packages/data-schemas` (database methods); `api` is legacy Express wiring.
 Shared API types and services live in `packages/data-provider`, and the React app lives in
