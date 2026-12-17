@@ -1,3 +1,9 @@
+> **【已冻结 · 存量会话门户】自 2026-12-17 起，本仓冻结为存量会话门户。**
+>
+> - 只允许薄代理路由，**不加新页面**；新页面只进 `dsh-console`。
+> - 远期退役；除必要的薄代理接线与缺陷修复外，不做功能扩展。
+> - 上游 fork 策略：自有代码只落在 `api/server/routes/dsh*.js`、`client/src/components/DshAdmin` 等二开文件，其余保持上游；上游 workflow 已停用，仅 `build.yml` 保留。
+
 <p align="center">
   <a href="https://librechat.ai">
     <img src="client/public/assets/logo.svg" height="256">
